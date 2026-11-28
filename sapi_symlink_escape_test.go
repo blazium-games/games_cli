@@ -301,20 +301,3 @@ func assertStillLink(t *testing.T, path, wantTarget string) {
 		t.Fatalf("symlink %s target = %q, want %q", path, got, wantTarget)
 	}
 }
-
-func pathInside(t *testing.T, root, path string) bool {
-	t.Helper()
-	rootResolved, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rel, err := filepath.Rel(rootResolved, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return rel != ".." && !filepath.IsAbs(rel) && !hasDotDotPrefix(rel)
-}
-
-func hasDotDotPrefix(rel string) bool {
-	return rel == ".." || len(rel) >= 3 && rel[0] == '.' && rel[1] == '.' && (rel[2] == '/' || rel[2] == '\\')
-}
