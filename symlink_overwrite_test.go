@@ -86,9 +86,9 @@ func lobbyExportCommand(t *testing.T, srv *httptest.Server) *cobra.Command {
 	})
 }
 
-// runLobbyDataExport runs `chauffeur lobby data export --out <out>` through the
+// runLobbyExportToPath runs `chauffeur lobby data export --out <out>` through the
 // command handler, including flag binding and the authenticated client.
-func runLobbyDataExport(t *testing.T, cmd *cobra.Command, out string) error {
+func runLobbyExportToPath(t *testing.T, cmd *cobra.Command, out string) error {
 	t.Helper()
 	if err := lobbyDataExportCmd.Flags().Set("scope", "global"); err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestLobbyDataExportWritesRegularFile(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "export.json")
 	cmd := lobbyExportCommand(t, lobbyExportServer(t))
-	if err := runLobbyDataExport(t, cmd, out); err != nil {
+	if err := runLobbyExportToPath(t, cmd, out); err != nil {
 		t.Fatal(err)
 	}
 	st, err := os.Lstat(out)
@@ -146,7 +146,7 @@ func TestLobbyDataExportRefusesSymlink(t *testing.T) {
 	cmd := lobbyExportCommand(t, srv)
 	dir := t.TempDir()
 	regular := filepath.Join(dir, "regular.json")
-	if err := runLobbyDataExport(t, cmd, regular); err != nil {
+	if err := runLobbyExportToPath(t, cmd, regular); err != nil {
 		t.Fatal(err)
 	}
 
@@ -154,7 +154,7 @@ func TestLobbyDataExportRefusesSymlink(t *testing.T) {
 	writeSentinel(t, secret)
 	link := filepath.Join(dir, "export.json")
 	mustSymlink(t, secret, link)
-	err := runLobbyDataExport(t, cmd, link)
+	err := runLobbyExportToPath(t, cmd, link)
 	if err == nil {
 		t.Fatal("lobby data export wrote through a symlink")
 	}
@@ -176,7 +176,7 @@ func TestLobbyDataExportRefusesRelativeSymlink(t *testing.T) {
 	link := filepath.Join(project, "export.json")
 	const rel = "../notes"
 	mustSymlink(t, rel, link)
-	err := runLobbyDataExport(t, lobbyExportCommand(t, lobbyExportServer(t)), link)
+	err := runLobbyExportToPath(t, lobbyExportCommand(t, lobbyExportServer(t)), link)
 	if err == nil {
 		t.Fatal("lobby data export wrote through a relative symlink")
 	}
@@ -192,7 +192,7 @@ func TestLobbyDataExportDoesNotCreateThroughDanglingSymlink(t *testing.T) {
 	target := filepath.Join(dir, "missing")
 	link := filepath.Join(dir, "export.json")
 	mustSymlink(t, target, link)
-	err := runLobbyDataExport(t, lobbyExportCommand(t, lobbyExportServer(t)), link)
+	err := runLobbyExportToPath(t, lobbyExportCommand(t, lobbyExportServer(t)), link)
 	if err == nil {
 		t.Fatal("lobby data export followed a dangling symlink")
 	}

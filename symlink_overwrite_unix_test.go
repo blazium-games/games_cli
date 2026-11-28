@@ -85,7 +85,7 @@ func TestLobbyDataExportSymlinkSwapBetweenCheckAndWrite(t *testing.T) {
 	cmd := lobbyExportCommand(t, lobbyExportServer(t))
 	out := filepath.Join(dir, "export.json")
 	assertRaceKeptSecret(t, secret, symlinkRaceRounds, func() error {
-		return runLobbyDataExport(t, cmd, out)
+		return runLobbyExportToPath(t, cmd, out)
 	})
 }
 
