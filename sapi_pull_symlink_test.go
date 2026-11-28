@@ -459,6 +459,9 @@ func publisherPackBytes(t *testing.T, files map[string]string) []byte {
 func TestSapiPullSymlinkSwap(t *testing.T) {
 	switch os.Getenv("SAPI_PULL_SYMLINK_CHILD") {
 	case "":
+		if raceEnabled {
+			t.Skip("the supervisor reads the traced thread's memory in-process, which the race detector reports; this runs without -race")
+		}
 		runSwapChild(t, "extract")
 		runSwapChild(t, "scaffold")
 	case "extract":
@@ -630,6 +633,9 @@ func superviseCreat(fd int, lib, outside string, swapped chan<- error) {
 	}
 }
 
+// creatingOpen and cstring read the traced process's memory by raw address, which -race's checkptr rejects.
+//
+//go:nocheckptr
 func creatingOpen(n *seccompNotif) bool {
 	switch n.Data.Nr {
 	case int32(unix.SYS_OPENAT):
@@ -664,6 +670,7 @@ func swapDir(lib, outside string) error {
 	return unix.Symlink(outside, lib)
 }
 
+//go:nocheckptr
 func cstring(p uint64) string {
 	if p == 0 {
 		return ""
