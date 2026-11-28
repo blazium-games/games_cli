@@ -53,6 +53,66 @@ func TestLobbyPackStoredZipIsLua(t *testing.T) {
 	}
 }
 
+func TestLobbyPackCarriesTheRootManifest(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("main.luau", "return 1\n")
+	write("blazium.json", `{"uses":["sapi"]}`)
+	write("nested/blazium.json", `{"uses":["http"]}`)
+	files, err := lobbyLuaFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, f := range files {
+		got[f.name] = string(f.body)
+	}
+	if got["blazium.json"] != `{"uses":["sapi"]}` || len(got) != 2 {
+		t.Fatalf("packed %#v", got)
+	}
+	blob, err := storedZip(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader, err := zip.NewReader(bytes.NewReader(blob), int64(len(blob)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, f := range reader.File {
+		found = found || f.Name == "blazium.json"
+	}
+	if !found {
+		t.Fatal("blazium.json is not in the zip")
+	}
+
+	write("blazium.json", `["not","an","object"]`)
+	if _, err := lobbyLuaFiles(dir); err == nil || !strings.Contains(err.Error(), "JSON object") {
+		t.Fatalf("a non-object manifest: %v", err)
+	}
+	write("blazium.json", "{"+strings.Repeat(" ", 17<<10)+"}")
+	if _, err := lobbyLuaFiles(dir); err == nil || !strings.Contains(err.Error(), "16 KiB") {
+		t.Fatalf("an oversized manifest: %v", err)
+	}
+
+	only := t.TempDir()
+	if err := os.WriteFile(filepath.Join(only, "blazium.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lobbyLuaFiles(only); err == nil {
+		t.Fatal("a manifest without scripts is not a pack")
+	}
+}
+
 func TestLobbyPackAcceptsLuauAndSkipsRepoFiles(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {

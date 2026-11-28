@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"hash/crc32"
 	"os"
 	"path/filepath"
@@ -228,6 +229,14 @@ func lobbyLuaFiles(dir string) ([]lobbyFile, error) {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(path))
+		if name == lobbyManifest && filepath.Dir(path) == filepath.Clean(dir) {
+			body, err := readLobbyManifest(path)
+			if err != nil {
+				return err
+			}
+			files = append(files, lobbyFile{name: lobbyManifest, body: body})
+			return nil
+		}
 		if ext != ".lua" && ext != ".luau" {
 			if refusedLobbyExt(ext) {
 				return usageErrorf("lobby packs are Luau only; refused %s", path)
@@ -248,10 +257,37 @@ func lobbyLuaFiles(dir string) ([]lobbyFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(files) == 0 {
+	luau := 0
+	for _, f := range files {
+		if f.name != lobbyManifest {
+			luau++
+		}
+	}
+	if luau == 0 {
 		return nil, usageErrorf("no .lua or .luau files under %s", dir)
 	}
 	return files, nil
+}
+
+// lobbyManifest is the pack's declarations (data, boards, uses, http.allow). Slobby reads it from the
+// root of the zip, so only the one next to the scripts is packed.
+const lobbyManifest = "blazium.json"
+
+const maxLobbyManifestBytes = 16 << 10
+
+func readLobbyManifest(path string) ([]byte, error) {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > maxLobbyManifestBytes {
+		return nil, usageErrorf("%s is larger than 16 KiB", path)
+	}
+	var obj map[string]any
+	if json.Unmarshal(body, &obj) != nil || obj == nil {
+		return nil, usageErrorf("%s must be a JSON object", path)
+	}
+	return body, nil
 }
 
 type lobbyFile struct {
