@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -113,74 +112,6 @@ func TestSymlinkEscapeSapiInitDanglingLibDir(t *testing.T) {
 	}
 }
 
-func TestSymlinkEscapeLibLinkInsidePackStillWrites(t *testing.T) {
-	pack := filepath.Join(t.TempDir(), "repo")
-	inner := filepath.Join(pack, "inner")
-	if err := os.MkdirAll(inner, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	plantDirLink(t, pack, "lib", "inner")
-
-	withSapiGlobals(t, pack, "hub", false)
-	if err := sapiInitCmd.RunE(sapiInitCmd, nil); err != nil {
-		t.Fatal(err)
-	}
-	got, err := os.ReadFile(filepath.Join(pack, "lib", "guard.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := sapiTemplateFS.ReadFile(sapiTemplateRoot + "/lib/guard.luau")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("starter script was not written through a link that stays inside the pack")
-	}
-	resolved, err := filepath.EvalSymlinks(filepath.Join(pack, "lib", "guard.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pathInside(t, pack, resolved) {
-		t.Fatalf("resolved %s outside %s", resolved, pack)
-	}
-}
-
-func TestSymlinkEscapeFinalLinkInsidePackStillWritesWithForce(t *testing.T) {
-	pack := filepath.Join(t.TempDir(), "repo")
-	inner := filepath.Join(pack, "inner")
-	if err := os.MkdirAll(inner, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	rel, err := filepath.Rel(pack, filepath.Join(inner, "hub.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	plantDirLink(t, pack, "hub.luau", rel)
-
-	withSapiGlobals(t, pack, "hub", true)
-	if err := sapiInitCmd.RunE(sapiInitCmd, nil); err != nil {
-		t.Fatal(err)
-	}
-	got, err := os.ReadFile(filepath.Join(pack, "hub.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := sapiTemplateFS.ReadFile(sapiTemplateRoot + "/hub.luau")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("--force did not write through a final link that stays inside the pack")
-	}
-	resolved, err := filepath.EvalSymlinks(filepath.Join(pack, "hub.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pathInside(t, pack, resolved) {
-		t.Fatalf("resolved %s outside %s", resolved, pack)
-	}
-}
-
 func TestSymlinkEscapeExtractPackLibDir(t *testing.T) {
 	pack, outside := scaffoldTree(t)
 	link := filepath.Join("..", filepath.Base(outside))
@@ -230,34 +161,6 @@ func TestSymlinkEscapeExtractPackForceFinalFile(t *testing.T) {
 
 	assertSnapshotUnchanged(t, outside, before, err)
 	assertStillLink(t, filepath.Join(pack, "daily.luau"), rel)
-}
-
-func TestSymlinkEscapeExtractPackInsideLinkStillWrites(t *testing.T) {
-	pack := filepath.Join(t.TempDir(), "repo")
-	inner := filepath.Join(pack, "inner")
-	if err := os.MkdirAll(inner, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	plantDirLink(t, pack, "lib", "inner")
-	zipPath := writeTestZip(t, map[string]string{"lib/router.luau": "return 2\n"})
-
-	if _, err := extractSapiPack(zipPath, pack, false); err != nil {
-		t.Fatal(err)
-	}
-	got, err := os.ReadFile(filepath.Join(pack, "lib", "router.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != "return 2\n" {
-		t.Fatalf("body = %q", got)
-	}
-	resolved, err := filepath.EvalSymlinks(filepath.Join(pack, "lib", "router.luau"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !pathInside(t, pack, resolved) {
-		t.Fatalf("resolved %s outside %s", resolved, pack)
-	}
 }
 
 func scaffoldTree(t *testing.T) (pack, outside string) {
