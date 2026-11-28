@@ -638,7 +638,7 @@ func creatingOpen(n *seccompNotif) bool {
 		if n.Data.Args[2] == 0 || n.Data.Args[3] < 8 {
 			return false
 		}
-		flags := *(*uint64)(unsafe.Pointer(uintptr(n.Data.Args[2])))
+		flags := *(*uint64)(unsafe.Add(unsafe.Pointer(nil), n.Data.Args[2]))
 		return flags&uint64(unix.O_CREAT) != 0
 	default:
 		return false
@@ -671,7 +671,7 @@ func cstring(p uint64) string {
 	ptr := uintptr(p)
 	var buf []byte
 	for i := 0; i < 4096; i++ {
-		c := *(*byte)(unsafe.Pointer(ptr + uintptr(i)))
+		c := *(*byte)(unsafe.Add(unsafe.Pointer(nil), ptr+uintptr(i)))
 		if c == 0 {
 			return string(buf)
 		}

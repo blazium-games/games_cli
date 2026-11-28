@@ -56,7 +56,7 @@ func assertSymlinkUnchanged(t *testing.T, link, wantTarget string) {
 		t.Fatalf("output path mode = %v, want a symlink left in place", st.Mode())
 	}
 	got, err := os.Readlink(link)
-	if err != nil || got != wantTarget {
+	if err != nil || filepath.ToSlash(got) != filepath.ToSlash(wantTarget) {
 		t.Fatalf("readlink = %q, %v; want %q", got, err, wantTarget)
 	}
 }
