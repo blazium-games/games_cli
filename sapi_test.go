@@ -136,19 +136,33 @@ func TestSapiSecretValue(t *testing.T) {
 }
 
 func TestSapiPackCapsPerPlan(t *testing.T) {
-	files := make([]lobbyFile, 21)
+	files := make([]lobbyFile, 65)
 	for i := range files {
 		files[i] = lobbyFile{name: "f.luau", body: []byte("return 1\n")}
 	}
 	if _, err := checkSapiPack(files, "free"); err == nil {
-		t.Fatal("free allowed 21 files")
+		t.Fatal("free allowed 65 files")
+	}
+	if _, err := checkSapiPack(files[:64], "free"); err != nil {
+		t.Fatalf("free refused 64 files: %v", err)
 	}
 	if _, err := checkSapiPack(files, "premium"); err != nil {
 		t.Fatal(err)
 	}
-	big := []lobbyFile{{name: "big.luau", body: make([]byte, 256<<10+1)}}
+	if _, err := checkSapiPack(files, "business"); err != nil {
+		t.Fatal(err)
+	}
+	big := []lobbyFile{{name: "big.luau", body: make([]byte, 1<<20+1)}}
 	if _, err := checkSapiPack(big, "free"); err == nil {
 		t.Fatal("free allowed an oversized pack")
+	}
+	// The demo packs were 56 KB to 68 KB; a pack that size must fit on free with room to grow.
+	roomy := []lobbyFile{{name: "main.luau", body: make([]byte, 512<<10)}}
+	if _, err := checkSapiPack(roomy, "free"); err != nil {
+		t.Fatalf("free refused a 512 KiB pack: %v", err)
+	}
+	if _, err := checkSapiPack(big, "premium"); err != nil {
+		t.Fatalf("premium refused a 1 MiB pack: %v", err)
 	}
 	if p, err := sapiPlanName("Grow"); err != nil || p != "premium" {
 		t.Fatalf("%q %v", p, err)

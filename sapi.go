@@ -41,9 +41,9 @@ var sapiPlanCaps = map[string]struct {
 	PackBytes int64
 	Files     int
 }{
-	"free":     {256 << 10, 20},
-	"premium":  {2 << 20, 100},
-	"business": {8 << 20, 250},
+	"free":     {1 << 20, 64},
+	"premium":  {4 << 20, 200},
+	"business": {16 << 20, 500},
 }
 
 var (
