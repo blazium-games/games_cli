@@ -64,6 +64,22 @@ local function view(s, c, now)
     }
 end
 
+-- Heart inbox keys in channel data: "gift:<to>:<day>:<from>".
+local GIFT = "gift:"
+
+-- The sender of a listed inbox row, or nil when the row is not a well-formed heart for `me`. The prefix listing
+-- also returns any other key that merely starts with "gift:<me>:", and those are never credited.
+local function gift_from(row, prefix, me, today)
+    if type(row.key) ~= "string" or string.sub(row.key, 1, #prefix) ~= prefix then
+        return nil
+    end
+    local day, from = string.match(string.sub(row.key, #prefix + 1), "^(%d+):([^:]+)$")
+    if day == nil or tonumber(day) > today or from == me then
+        return nil
+    end
+    return from
+end
+
 local actions = {}
 
 actions["GET:status"] = function(req)
@@ -144,8 +160,14 @@ actions["POST:gift_send"] = function(req)
     if bad then
         return bad
     end
-    if body.to == req.user.id then
+    local to = body.to
+    local separator = string.find(to, ":", 1, true)
+    if to == req.user.id or (separator and string.sub(to, 1, separator - 1) == req.user.id) then
         return router.fail(400, "self_gift", "you cannot send a heart to yourself")
+    end
+    -- The recipient is one field of the inbox key, so it may not hold the key's separator.
+    if to == "" or separator then
+        return router.bad_request("to must be one player id")
     end
     local now = std.time.now()
     local today = state.day(now)
@@ -160,7 +182,7 @@ actions["POST:gift_send"] = function(req)
         return router.plan_limit("gifts_per_day", cap, "you have sent all of today's hearts")
     end
     -- The inbox lives in channel data: a player cannot write another player's data.user.
-    data.channel:set("gift:" .. body.to .. ":" .. today .. ":" .. req.user.id, { from = req.user.id, at = now }, { ttl = c.gift_ttl_sec })
+    data.channel:set(GIFT .. to .. ":" .. today .. ":" .. req.user.id, { from = req.user.id, at = now }, { ttl = c.gift_ttl_sec })
     s.gsent = s.gsent + 1
     local version = state.save(KEY, s)
     return router.ok({ sent = true, gifts_sent_today = s.gsent }, version)
@@ -175,11 +197,15 @@ actions["POST:gift_claim"] = function(req)
     local c = conf(req)
     local s = load(c)
     regen(s, c, now)
-    local rows = data.channel:list({ prefix = "gift:" .. req.user.id .. ":", limit = 20 })
+    local prefix = GIFT .. req.user.id .. ":"
+    local today = state.day(now)
+    local rows = data.channel:list({ prefix = prefix, limit = 20 })
     local claimed = 0
     for _, row in ipairs(rows) do
-        data.channel:delete(row.key)
-        claimed = claimed + 1
+        if gift_from(row, prefix, req.user.id, today) then
+            data.channel:delete(row.key)
+            claimed = claimed + 1
+        end
     end
     s.n = math.min(c.max, s.n + claimed)
     local version = state.save(KEY, s)
