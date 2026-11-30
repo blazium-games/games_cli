@@ -135,11 +135,7 @@ func runLobbyList(client *Client) error {
 	if err != nil {
 		return err
 	}
-	if jsonOutput {
-		return emit(resp.Data)
-	}
-	logf("%v\n", resp.Data)
-	return nil
+	return emitOrPrint(resp.Data)
 }
 
 func lobbySetBody(enabled, lobbyType, ice string) (map[string]any, error) {

@@ -26,11 +26,7 @@ var progressShowCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if jsonOutput {
-			return emit(resp.Data)
-		}
-		logf("%v\n", resp.Data)
-		return nil
+		return emitOrPrint(resp.Data)
 	},
 }
 

@@ -17,6 +17,7 @@ var gendocsCmd = &cobra.Command{
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return usageErrorf("cannot create %s: %v", dir, err)
 		}
+		applyExamples(rootCmd)
 		rootCmd.DisableAutoGenTag = true
 		if err := doc.GenMarkdownTree(rootCmd, dir); err != nil {
 			return err

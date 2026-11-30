@@ -134,3 +134,19 @@ func emitError(err error) {
 	}
 	_ = emit(out)
 }
+
+// emitOrPrint prints a result that has no hand-made text form: the JSON object
+// with --json (one object on stdout), and the same object, indented, without
+// it. Commands that would otherwise print nothing use it so a result, such as
+// the secret of a new mint key, is never silently dropped.
+func emitOrPrint(v any) error {
+	if jsonOutput {
+		return emit(v)
+	}
+	raw, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(stdout, termText(string(raw)))
+	return err
+}

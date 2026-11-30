@@ -84,6 +84,32 @@ chauffeur info
 
 `chauffeur events list` prints recent `bug.created` or `build.scanned` events for the deploy key's game (`--event`, `--since 24h`, `--limit 50`), and `chauffeur events tail` prints new ones as they arrive, polling at the interval the server asks for (at least 10 seconds) until Ctrl+C. `--json` prints one JSON line per event, and `--cursor` resumes after a printed event. A deploy key reads only those two events for its own game; agents use the MCP events methods for the rest. Events are off until the platform turns on MCP events. See [MCP events](https://docs.blazium.games/docs/mcp/events).
 
+## Commands
+
+Every command and flag is documented in the [command reference](https://docs.blazium.games/docs/cli/reference). `chauffeur <command> --help` prints the same text, and `chauffeur gendocs --dir <folder>` writes it as Markdown from your binary.
+
+| Group | Commands | Reference |
+|-------|----------|-----------|
+| Builds and files | `build`, `addfiles`, `genbuild`, `addchangelog`, `setfiles` | [builds-and-files](https://docs.blazium.games/docs/cli/reference/builds-and-files) |
+| Symbols | `symbols` | [symbols](https://docs.blazium.games/docs/cli/reference/symbols) |
+| Store images | `media list`, `cover`, `thumbnail`, `add`, `delete`, `move`, `order` | [media](https://docs.blazium.games/docs/cli/reference/media) |
+| Game info | `info`, `builds list` | [game-info](https://docs.blazium.games/docs/cli/reference/game-info) |
+| Bugs and events | `bugs`, `bugs screenshot`, `bugs log`, `bugs pull`, `events list`, `events tail` | [bugs-and-events](https://docs.blazium.games/docs/cli/reference/bugs-and-events) |
+| Scripted lobbies | `lobby publish`, `list`, `status`, `set`, `analytics`, `audit` | [lobby](https://docs.blazium.games/docs/cli/reference/lobby) |
+| Lobby data | `lobby data`, `lobby config`, `lobby secret`, `lobby usage` | [lobby-data](https://docs.blazium.games/docs/cli/reference/lobby-data) |
+| Scripted API | `sapi init`, `validate`, `test`, `dev`, `publish`, `pull`, `status`, `packs`, `activate`, `logs`, `usage`, `analytics`, `audit`, `schedules` | [scripted-api](https://docs.blazium.games/docs/cli/reference/scripted-api) |
+| Scripted API data | `sapi data` | [scripted-api-data](https://docs.blazium.games/docs/cli/reference/scripted-api-data) |
+| Scripted API config and secrets | `sapi config`, `sapi secret` | [scripted-api-config-and-secrets](https://docs.blazium.games/docs/cli/reference/scripted-api-config-and-secrets) |
+| Scripted API features | `sapi features`, `sapi feature` | [scripted-api-features](https://docs.blazium.games/docs/cli/reference/scripted-api-features) |
+| Progress | `progress show`, `progress apply` | [progress](https://docs.blazium.games/docs/cli/reference/progress) |
+| Items | `items` | [items](https://docs.blazium.games/docs/cli/reference/items) |
+| Mint keys | `mint-key` | [mint-key](https://docs.blazium.games/docs/cli/reference/mint-key) |
+| Blog | `blog`, `blog show` | [blog](https://docs.blazium.games/docs/cli/reference/blog) |
+| Patrons | `patron` | [patron](https://docs.blazium.games/docs/cli/reference/patron) |
+| Shell completion and docs | `completion`, `gendocs` | [completion-and-gendocs](https://docs.blazium.games/docs/cli/reference/completion-and-gendocs) |
+
+A test (`help_test.go`) fails when a command has no description, a flag has no usage text, or a command has no example. The docs repository runs a second check that every command and flag appears in the reference.
+
 Skills that use this tool:
 
 - `blazium-games-deploy` ships builds and symbols
