@@ -82,6 +82,8 @@ chauffeur info
 
 `chauffeur` is the terminal path for uploads. The agent path is the MCP servers. MCP can list and delete builds and images. It does not upload them.
 
+`chauffeur events list` prints recent `bug.created` or `build.scanned` events for the deploy key's game (`--event`, `--since 24h`, `--limit 50`), and `chauffeur events tail` prints new ones as they arrive, polling at the interval the server asks for (at least 10 seconds) until Ctrl+C. `--json` prints one JSON line per event, and `--cursor` resumes after a printed event. A deploy key reads only those two events for its own game; agents use the MCP events methods for the rest. Events are off until the platform turns on MCP events. See [MCP events](https://docs.blazium.games/docs/mcp/events).
+
 Skills that use this tool:
 
 - `blazium-games-deploy` ships builds and symbols
