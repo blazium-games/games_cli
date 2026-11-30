@@ -32,6 +32,7 @@ const (
 var (
 	sapiAuths      = []string{"anonymous", "user", "service", "signed"}
 	sapiHTTPVerbs  = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
+	sapiRouteRe    = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
 	cronFieldRe    = regexp.MustCompile(`^[0-9*/,\-]{1,64}$`)
 	sapiActionRe   = regexp.MustCompile(`^[A-Za-z0-9_.\-]+(/[A-Za-z0-9_.\-]+)*$`)
 	sapiIdemKeyRe  = regexp.MustCompile(`^[\x21-\x7e]{1,128}$`)
@@ -47,8 +48,8 @@ func sapiFeatureID(name string) bool { return sapiKnownFeature(name) }
 
 func checkLogicName(name string) error {
 	switch {
-	case !sapiLogicRe.MatchString(name):
-		return usageErrorf("a logic name is 1-64 characters of a-z, 0-9 and _ (it is the route and the file name)")
+	case !sapiRouteRe.MatchString(name):
+		return usageErrorf("a logic name is 1-64 characters of a-z, 0-9, _ and - (it is the route and the file name)")
 	case name == "lib":
 		return usageErrorf("lib is the folder of shared helpers, not a logic name")
 	case sapiFeatureID(name):
@@ -105,6 +106,9 @@ func luaList(items []string) string {
 	return "{ " + strings.Join(q, ", ") + " }"
 }
 
+// sapiSignedSecret is the secret a signed endpoint of this name verifies with.
+func sapiSignedSecret(name string) string { return strings.ReplaceAll(name, "-", "_") + "_hook" }
+
 // sapiLogicSource is the starter file for a custom endpoint.
 func sapiLogicSource(name, auth string, methods []string, cron string) string {
 	var b strings.Builder
@@ -141,7 +145,7 @@ func sapiLogicSource(name, auth string, methods []string, cron string) string {
 	b.WriteString("\nreturn {\n")
 	fmt.Fprintf(&b, "    auth = %q,\n    methods = %s,\n", auth, luaList(methods))
 	if auth == "signed" {
-		fmt.Fprintf(&b, "    signed = { secret = %q },\n", name+"_hook")
+		fmt.Fprintf(&b, "    signed = { secret = %q },\n", sapiSignedSecret(name))
 	}
 	fmt.Fprintf(&b, "    description = \"Custom endpoint %s.\",\n    handler = router.dispatch(actions),\n}\n", name)
 	return b.String()
@@ -195,8 +199,8 @@ func sapiAddLogic(name string, o logicOpts) (written, skipped []string, err erro
 			return nil, nil, usageErrorf("a scheduled endpoint is a POST (drop --methods)")
 		}
 	}
-	if o.Auth == "signed" && len(name)+len("_hook") > 64 {
-		return nil, nil, usageErrorf("a signed endpoint names the secret %s_hook, which is over 64 characters; use a shorter name", name)
+	if o.Auth == "signed" && len(sapiSignedSecret(name)) > 64 {
+		return nil, nil, usageErrorf("a signed endpoint names the secret %s, which is over 64 characters; use a shorter name", sapiSignedSecret(name))
 	}
 	if strings.TrimSpace(o.Dir) == "" {
 		return nil, nil, usageErrorf("--dir is required")
@@ -256,8 +260,8 @@ and off by that feature. Use chauffeur sapi feature add for those.
   --schedule   a five-field UTC cron expression: the endpoint becomes a scheduled
                job (auth service, POST)
 
-A signed endpoint names the secret <name>_hook; store it with
-chauffeur sapi secret set <name>_hook.`,
+A signed endpoint names the secret <name>_hook (a - in the name becomes _); store
+it with chauffeur sapi secret set <name>_hook.`,
 	Example: `  chauffeur sapi logic add craft --dir sapi
   chauffeur sapi logic add webhook --auth signed --methods POST --dir sapi
   chauffeur sapi logic add nightly_cleanup --schedule "0 3 * * *" --dir sapi`,
@@ -302,7 +306,7 @@ chauffeur sapi secret set <name>_hook.`,
 		}
 		logf("Next: chauffeur sapi test --dir %s, then chauffeur sapi publish --dir %s --channel <name>. Call it with: chauffeur sapi call %s\n", dir, dir, name)
 		if auth == "signed" {
-			logf("Store its signing secret: chauffeur sapi secret set %s_hook\n", name)
+			logf("Store its signing secret: chauffeur sapi secret set %s\n", sapiSignedSecret(name))
 		}
 		return nil
 	},
@@ -457,8 +461,8 @@ func callLogicPath(arg string) (string, error) {
 	rawPath, rawQuery, _ := strings.Cut(arg, "?")
 	rawPath = strings.Trim(rawPath, "/")
 	logic, action, _ := strings.Cut(rawPath, "/")
-	if !sapiLogicRe.MatchString(logic) {
-		return "", usageErrorf("the logic name must be 1-64 characters of a-z, 0-9 and _, optionally followed by /action")
+	if !sapiRouteRe.MatchString(logic) {
+		return "", usageErrorf("the logic name must be 1-64 characters of a-z, 0-9, _ and -, optionally followed by /action")
 	}
 	if action != "" && (!sapiActionRe.MatchString(action) || strings.Contains(action, "..")) {
 		return "", usageErrorf("the action may contain letters, digits, _ . - and / only")

@@ -12,12 +12,12 @@ import (
 )
 
 func TestLogicNameRules(t *testing.T) {
-	for _, ok := range []string{"craft", "nightly_cleanup", "a1", strings.Repeat("a", 64)} {
+	for _, ok := range []string{"craft", "nightly_cleanup", "my-endpoint", "a1", strings.Repeat("a", 64)} {
 		if err := checkLogicName(ok); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "Craft", "my-endpoint", "a b", "../x", "x.test", "lib", strings.Repeat("a", 65)} {
+	for _, bad := range []string{"", "Craft", "my.endpoint", "a b", "../x", "x.test", "lib", strings.Repeat("a", 65)} {
 		if checkLogicName(bad) == nil {
 			t.Errorf("%q should be refused", bad)
 		}
