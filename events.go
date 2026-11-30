@@ -15,7 +15,7 @@ import (
 )
 
 // eventNames are the events a deploy key can read, for its own game.
-var eventNames = []string{"bug.created", "build.scanned"}
+var eventNames = []string{"bug.created", "build.scanned", "crash.created"}
 
 const (
 	eventPageMax     = 100
@@ -37,12 +37,13 @@ func init() {
 
 var eventsCmd = &cobra.Command{
 	Use:   "events",
-	Short: "Read bug report and build scan events for the deploy key's game",
+	Short: "Read bug report, build scan and crash events for the deploy key's game",
 	Long: `Read the MCP events feed for the game this deploy key belongs to.
 
-A deploy key can read bug.created (a player filed a bug report) and
-build.scanned (a virus scan finished on a build file). Events carry ids and
-triage fields only; read the ticket with chauffeur bugs. Agents with an MCP
+A deploy key can read bug.created (a player filed a bug report),
+build.scanned (a virus scan finished on a build file) and crash.created (a
+crash report arrived). Events carry ids and triage fields only; read the
+ticket with chauffeur bugs, or the crash with chauffeur crashes. Agents with an MCP
 key use events/poll, events/stream or a webhook for every event type.`,
 	Args: cobra.NoArgs,
 }
@@ -50,7 +51,7 @@ key use events/poll, events/stream or a webhook for every event type.`,
 var eventsListCmd = &cobra.Command{
 	Use:     "list",
 	Short:   "Print recent events",
-	Example: "  chauffeur events list\n  chauffeur events list --event build.scanned --since 2h",
+	Example: "  chauffeur events list\n  chauffeur events list --event build.scanned --since 2h\n  chauffeur events list --event crash.created --since 24h",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name, game, err := eventFlags(cmd)
@@ -97,7 +98,7 @@ var eventsTailCmd = &cobra.Command{
 The feed is polled at the interval the server asks for (at least 10 seconds).
 With --json each event is one JSON line on stdout. Pass --cursor to resume
 after an event printed earlier.`,
-	Example: "  chauffeur events tail\n  chauffeur events tail --event build.scanned --json",
+	Example: "  chauffeur events tail\n  chauffeur events tail --event crash.created --json",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name, game, err := eventFlags(cmd)

@@ -82,7 +82,20 @@ chauffeur info
 
 `chauffeur` is the terminal path for uploads. The agent path is the MCP servers. MCP can list and delete builds and images. It does not upload them.
 
-`chauffeur events list` prints recent `bug.created` or `build.scanned` events for the deploy key's game (`--event`, `--since 24h`, `--limit 50`), and `chauffeur events tail` prints new ones as they arrive, polling at the interval the server asks for (at least 10 seconds) until Ctrl+C. `--json` prints one JSON line per event, and `--cursor` resumes after a printed event. A deploy key reads only those two events for its own game; agents use the MCP events methods for the rest. Events are off until the platform turns on MCP events. See [MCP events](https://docs.blazium.games/docs/mcp/events).
+`chauffeur events list` prints recent `bug.created`, `build.scanned` or `crash.created` events for the deploy key's game (`--event`, `--since 24h`, `--limit 50`), and `chauffeur events tail` prints new ones as they arrive, polling at the interval the server asks for (at least 10 seconds) until Ctrl+C. `--json` prints one JSON line per event, and `--cursor` resumes after a printed event. A deploy key reads only those three events for its own game; agents use the MCP events methods for the rest. Events are off until the platform turns on MCP events. See [MCP events](https://docs.blazium.games/docs/mcp/events).
+
+## Crashes and file downloads
+
+The deploy key that uploads builds also reads this game's crash reports, symbols and build files, so a CI job can pull them down:
+
+```bash
+chauffeur crashes pull --since 24h --dir ./crashes      # dump, log, stack trace and metadata per crash, plus index.json
+chauffeur crashes stack <crash-id>                      # print a symbolicated stack trace
+chauffeur builds symbols pull <build-id> --dir ./symbols  # Breakpad layout for minidump_stackwalk
+chauffeur builds files pull <build-id> --dir ./builds   # checked against their sha256
+chauffeur media pull --dir ./store-art
+```n
+Downloads are streamed to disk, resumed after a dropped connection, checked, and renamed into place only when complete. `--max-size` (default 2GiB) caps a file, `--force` fetches files that are already there, and `--quiet` or `--json` silence progress. A pull that fails some files exits 2 and still saves the rest. Crashes are kept for the plan's retention window. Dumps can hold memory from a player's machine; keep them private. Deploy-key headers go to the API host only, never to the storage links.
 
 ## Commands
 
@@ -92,12 +105,13 @@ Every command and flag is documented in the [command reference](https://docs.bla
 |-------|----------|-----------|
 | Builds and files | `build`, `addfiles`, `genbuild`, `addchangelog`, `setfiles` | [builds-and-files](https://docs.blazium.games/docs/cli/reference/builds-and-files) |
 | Symbols | `symbols` | [symbols](https://docs.blazium.games/docs/cli/reference/symbols) |
-| Store images | `media list`, `cover`, `thumbnail`, `add`, `delete`, `move`, `order` | [media](https://docs.blazium.games/docs/cli/reference/media) |
-| Game info | `info`, `builds list` | [game-info](https://docs.blazium.games/docs/cli/reference/game-info) |
-| Bugs and events | `bugs`, `bugs screenshot`, `bugs log`, `bugs pull`, `events list`, `events tail` | [bugs-and-events](https://docs.blazium.games/docs/cli/reference/bugs-and-events) |
+| Store images | `media list`, `cover`, `thumbnail`, `add`, `delete`, `move`, `order`, `pull` | [media](https://docs.blazium.games/docs/cli/reference/media) |
+| Game info | `info`, `builds list`, `builds files`, `builds files pull`, `builds symbols`, `builds symbols pull` | [game-info](https://docs.blazium.games/docs/cli/reference/game-info) |
+| Crashes | `crashes`, `crashes groups`, `get`, `stack`, `dump`, `log`, `pull` | [crashes](https://docs.blazium.games/docs/cli/reference/crashes) |
+| Bugs and events | `bugs`, `bugs screenshot`, `bugs log`, `bugs pull` (`--with-crash`), `events list`, `events tail` | [bugs-and-events](https://docs.blazium.games/docs/cli/reference/bugs-and-events) |
 | Scripted lobbies | `lobby publish`, `list`, `status`, `set`, `analytics`, `audit` | [lobby](https://docs.blazium.games/docs/cli/reference/lobby) |
 | Lobby data | `lobby data`, `lobby config`, `lobby secret`, `lobby usage` | [lobby-data](https://docs.blazium.games/docs/cli/reference/lobby-data) |
-| Scripted API | `sapi init`, `validate`, `test`, `dev`, `publish`, `pull`, `status`, `packs`, `activate`, `logs`, `usage`, `analytics`, `audit`, `schedules` | [scripted-api](https://docs.blazium.games/docs/cli/reference/scripted-api) |
+| Scripted API | `sapi init`, `validate`, `test`, `dev`, `publish`, `pull`, `status`, `packs`, `activate`, `logs`, `usage`, `analytics`, `audit`, `schedules`, `logic add`, `logics`, `call` | [scripted-api](https://docs.blazium.games/docs/cli/reference/scripted-api) |
 | Scripted API data | `sapi data` | [scripted-api-data](https://docs.blazium.games/docs/cli/reference/scripted-api-data) |
 | Scripted API config and secrets | `sapi config`, `sapi secret` | [scripted-api-config-and-secrets](https://docs.blazium.games/docs/cli/reference/scripted-api-config-and-secrets) |
 | Scripted API features | `sapi features`, `sapi feature` | [scripted-api-features](https://docs.blazium.games/docs/cli/reference/scripted-api-features) |
@@ -113,6 +127,7 @@ A test (`help_test.go`) fails when a command has no description, a flag has no u
 Skills that use this tool:
 
 - `blazium-games-deploy` ships builds and symbols
+- `blazium-games-crash-reporting` pulls crashes, dumps and symbols
 - `blazium-games-store-page` edits the listing
 - `blazium-games-keys` rotates the deploy key
 

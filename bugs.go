@@ -17,6 +17,8 @@ func init() {
 	shotCmd.Flags().String("out", "", "File to write")
 	logCmd.Flags().String("out", "", "File to write")
 	pullCmd.Flags().String("dir", ".", "Directory for the screenshot and the log")
+	pullCmd.Flags().Bool("with-crash", false, "Also save the crash report linked to this bug report (dump, log, stack trace)")
+	addDownloadFlags(pullCmd)
 	_ = shotCmd.MarkFlagRequired("out")
 	_ = logCmd.MarkFlagRequired("out")
 	bugsCmd.AddCommand(shotCmd, logCmd, pullCmd)
@@ -51,7 +53,11 @@ Screenshots and logs are saved with the screenshot, log, and pull commands.`,
 			return nil
 		}
 		for _, row := range bugs {
-			logf("%s  %s  %s\n", termSafe(str(row["uid"])), termSafe(str(row["status"])), termSafe(str(row["message"])))
+			crash := ""
+			if id := str(row["crash_id"]); id != "" {
+				crash = "  crash=" + id
+			}
+			logf("%s  %s  %s%s\n", termSafe(str(row["uid"])), termSafe(str(row["status"])), termSafe(str(row["message"])), termSafe(crash))
 		}
 		return nil
 	},
@@ -107,8 +113,54 @@ var pullCmd = &cobra.Command{
 			return err
 		}
 		dir, _ := cmd.Flags().GetString("dir")
-		return pullBugFiles(c, dir, args[0])
+		withCrash, _ := cmd.Flags().GetBool("with-crash")
+		maxSize, err := maxSizeFlag(cmd)
+		if err != nil {
+			return err
+		}
+		if err := pullBugFiles(c, dir, args[0]); err != nil {
+			return err
+		}
+		if !withCrash {
+			return nil
+		}
+		quiet, _ := cmd.Flags().GetBool("quiet")
+		return pullBugCrash(c, dir, args[0], crashPullOpts{Dir: dir, MaxBytes: maxSize, Quiet: quiet})
 	},
+}
+
+// pullBugCrash saves the crash report a bug report links to, if it has one.
+func pullBugCrash(c *Client, dir, rawUID string, o crashPullOpts) error {
+	uid, err := canonicalBugUID(rawUID)
+	if err != nil {
+		return err
+	}
+	bugs, err := listBugTickets(c, "", 0)
+	if err != nil {
+		return err
+	}
+	crashID := ""
+	for _, b := range bugs {
+		if str(b["uid"]) == uid {
+			crashID = str(b["crash_id"])
+		}
+	}
+	if crashID == "" {
+		logln("This bug report has no linked crash report.")
+		return nil
+	}
+	id, err := canonicalCrashID(crashID)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	items, failed := pullCrashes(c, []string{id}, o)
+	if err := writeCrashIndex(dir, items); err != nil {
+		return err
+	}
+	return crashPullResult(dir, items, failed)
 }
 
 func canonicalBugUID(uid string) (string, error) {
