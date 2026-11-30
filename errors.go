@@ -87,6 +87,10 @@ var codeHints = map[int]string{
 	4322: "the Scripted API service is unavailable; try again shortly.",
 	4290: "rate limited; wait a while and try again.",
 	4291: "too many open upload sessions for this game; wait for one to finish or expire.",
+	// MCP events feed (JSON-RPC style codes).
+	-32601: "MCP events are not turned on yet.",
+	-32024: "a deploy key reads bug.created and build.scanned for its own game only.",
+	-32025: "polled too often; wait a minute and try again.",
 }
 
 func codeHint(status, code int) string {

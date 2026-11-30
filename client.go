@@ -160,6 +160,15 @@ func (c *Client) do(req *http.Request) (*APIResponse, http.Header, error) {
 		ae := &apiError{Status: resp.StatusCode}
 		if apiResp.Error != nil {
 			ae.Code, ae.Message, ae.Data = apiResp.Error.Code, apiResp.Error.Message, apiResp.Error.Data
+		} else if ev, ok := apiResp.Data["event_error"].(map[string]any); ok {
+			// The event feed reports JSON-RPC style errors inside data.
+			code, _ := ev["code"].(float64)
+			ae.Code = int(code)
+			ae.Message, _ = ev["message"].(string)
+			ae.Data, _ = ev["data"].(map[string]any)
+			if reason, _ := ae.Data["reason"].(string); reason != "" {
+				ae.Message += ": " + reason
+			}
 		}
 		return nil, resp.Header, ae
 	}
