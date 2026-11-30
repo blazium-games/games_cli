@@ -169,6 +169,7 @@ func CalculateSHA256(filePath string) (string, error) {
 
 // ScanImageDirectory scans a directory for image files and returns their paths
 // Supported formats: png, jpg, jpeg, gif, webp, bmp, svg
+// Symlinks are an error, as they are for store image uploads.
 func ScanImageDirectory(dirPath string) ([]string, error) {
 	// Validate directory exists
 	info, err := os.Stat(dirPath)
@@ -193,6 +194,9 @@ func ScanImageDirectory(dirPath string) ([]string, error) {
 	err = filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink %s", path)
 		}
 
 		if !info.IsDir() {
