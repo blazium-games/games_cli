@@ -550,6 +550,7 @@ func reportCommandError(err error) {
 }
 
 func main() {
+	applyExamples(rootCmd)
 	if wantsJSON(os.Args[1:]) {
 		jsonOutput = true
 	}
