@@ -36,7 +36,7 @@ func NewClient(baseURL, accessToken, secretKey string) *Client {
 }
 
 // credentialHeaders are dropped when a redirect leaves the original host.
-var credentialHeaders = []string{"X-Access-Token", "X-Secret-Key", "Authorization"}
+var credentialHeaders = []string{"X-Access-Token", "X-Secret-Key", "Authorization", "PAYMENT-SIGNATURE"}
 
 // newHTTPClient bounds every phase of a request. The overall timeout is long
 // because single-shot build uploads can be large.
