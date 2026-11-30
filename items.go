@@ -80,7 +80,7 @@ var itemsListCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -143,7 +143,7 @@ func itemWrite(cmd *cobra.Command, method string) error {
 	if err != nil {
 		return err
 	}
-	return emit(resp.Data)
+	return emitOrPrint(resp.Data)
 }
 
 var itemsIconCmd = &cobra.Command{
@@ -162,7 +162,7 @@ var itemsIconCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -178,7 +178,7 @@ var itemsSchemaCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -202,7 +202,7 @@ var itemsGiveCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -223,7 +223,7 @@ var itemsSetCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -239,7 +239,7 @@ var mintKeyListCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -255,7 +255,7 @@ var mintKeyCreateCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -275,7 +275,7 @@ var mintKeyRenameCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 
@@ -294,7 +294,7 @@ var mintKeyRevokeCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		return emit(resp.Data)
+		return emitOrPrint(resp.Data)
 	},
 }
 

@@ -83,6 +83,11 @@ func TestCommandExampleFlagsExist(t *testing.T) {
 			return
 		}
 		for _, line := range strings.Split(c.Example, "\n") {
+			c.Flags().VisitAll(func(f *pflag.Flag) {
+				if req := f.Annotations[cobra.BashCompOneRequiredFlag]; len(req) == 1 && req[0] == "true" && !strings.Contains(line+" ", " --"+f.Name+" ") && !strings.Contains(line, " --"+f.Name+"=") {
+					t.Errorf("%s: example leaves out the required flag --%s: %s", c.CommandPath(), f.Name, strings.TrimSpace(line))
+				}
+			})
 			for _, m := range exampleFlagRe.FindAllStringSubmatch(line, -1) {
 				if c.Flags().Lookup(m[1]) == nil && c.InheritedFlags().Lookup(m[1]) == nil && rootCmd.PersistentFlags().Lookup(m[1]) == nil {
 					t.Errorf("%s: example uses --%s, which is not a flag of that command: %s", c.CommandPath(), m[1], strings.TrimSpace(line))

@@ -27,7 +27,7 @@ var commandExamples = map[string][]string{
 		"chauffeur items create --itemdef 2001 --name Gem --socketable --sockets 2 --accepts '[\"jewelry\"]' --unique",
 	},
 	"items edit":   {"chauffeur items edit --itemdef 1001 --name \"Steel Sword\" --stats '{\"damage\":12}'"},
-	"items give":   {"chauffeur items give --itemdef 1001 --to alice --to bob@example.com --quantity 2"},
+	"items give":   {"chauffeur items give --itemdef 1001 --to alice --to bob@example.com --quantity 2 --request launch-gift-001"},
 	"items icon":   {"chauffeur items icon --itemdef 1001 --file art/iron-sword.png"},
 	"items list":   {"chauffeur items list", "chauffeur items list --cursor <next> --json"},
 	"items schema": {"chauffeur items schema", "chauffeur items schema --mode addon"},
