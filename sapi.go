@@ -80,6 +80,7 @@ var sapiPublishCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		noteFeatureNamedFiles(sapiDir)
 		return runSapiPublish(client, sapiDir, sapiChannel, sapiActivate)
 	},
 }
@@ -91,6 +92,7 @@ var sapiValidateCmd = &cobra.Command{
 		if err := runSapiValidate(sapiDir, sapiPlan, sapiBinary); err != nil {
 			return err
 		}
+		noteFeatureNamedFiles(sapiDir)
 		// With a deploy key to hand, say which logic files belong to features that are off. Without one, say nothing.
 		if client, err := deployClient(cmd); err == nil {
 			if files, ferr := lobbyLuaFiles(sapiDir); ferr == nil {
@@ -134,6 +136,7 @@ var sapiDevCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		noteFeatureNamedFiles(sapiDir)
 		return runSapiPublish(client, sapiDir, channel, true)
 	},
 }

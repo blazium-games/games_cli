@@ -14,7 +14,7 @@ import (
 // without "chauffeur".
 var commandExamples = map[string][]string{
 	"bugs log":        {"chauffeur bugs log bug_11111111-1111-4111-8111-111111111111 --out game.log"},
-	"bugs pull":       {"chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs"},
+	"bugs pull":       {"chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs", "chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs --with-crash"},
 	"bugs screenshot": {"chauffeur bugs screenshot bug_11111111-1111-4111-8111-111111111111 --out shot.png"},
 
 	"completion bash":       {"source <(chauffeur completion bash)", "chauffeur completion bash --no-descriptions > /etc/bash_completion.d/chauffeur"},

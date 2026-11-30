@@ -108,3 +108,17 @@ func TestEventFlags(t *testing.T) {
 		}
 	}
 }
+
+func TestEventFlagsAcceptCrashCreated(t *testing.T) {
+	cmd := *eventsListCmd
+	cmd.ResetFlags()
+	cmd.Flags().String("event", "bug.created", "")
+	cmd.Flags().String("game", "", "")
+	if err := cmd.Flags().Parse([]string{"--event", "crash.created"}); err != nil {
+		t.Fatal(err)
+	}
+	name, _, err := eventFlags(&cmd)
+	if err != nil || name != "crash.created" {
+		t.Fatalf("crash.created: %q %v", name, err)
+	}
+}

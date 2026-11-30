@@ -52,6 +52,11 @@ func (e *apiError) retryable() bool {
 	return e.Status == 429 || e.Status >= 500
 }
 
+// partialError is a pull that finished some files and failed others. It exits 2.
+type partialError struct{ msg string }
+
+func (e *partialError) Error() string { return e.msg }
+
 type networkError struct{ err error }
 
 func (e *networkError) Error() string { return "network error: " + e.err.Error() }
@@ -76,6 +81,9 @@ var codeHints = map[int]string{
 	5031: "the web player service did not answer; retry the upload.",
 	4150: "the media request is invalid; kind must be cover, thumbnail or gallery.",
 	4151: "the image does not match its slot. Thumbnail 960x540 to 1920x1080 (5 MB, 16:9), cover 1024x576 to 2048x1152 (8 MB, 16:9), screenshot 1280x720 to 2048x1152 (10 MB, 16:9), avatar 256x256 to 512x512 (2 MB, square). PNG, JPEG, GIF or WebP.",
+	4035: "web builds are hosted by Blazium and cannot be downloaded; download a native build instead.",
+	4099: "the file is still being virus scanned; try again in a minute.",
+	4220: "the file was rejected by the virus scan and cannot be downloaded.",
 	4152: "the gallery is full (20 images); delete one with chauffeur media delete first.",
 	4153: "a public listing needs a cover and thumbnail; replace it instead of deleting.",
 	4154: "the order must list every gallery image uid exactly once (see chauffeur media list).",
@@ -89,7 +97,7 @@ var codeHints = map[int]string{
 	4291: "too many open upload sessions for this game; wait for one to finish or expire.",
 	// MCP events feed (JSON-RPC style codes).
 	-32601: "MCP events are not turned on yet.",
-	-32024: "a deploy key reads bug.created and build.scanned for its own game only.",
+	-32024: "a deploy key reads bug.created, build.scanned and crash.created for its own game only.",
 	-32025: "polled too often; wait a minute and try again.",
 }
 
@@ -112,8 +120,10 @@ func exitCode(err error) int {
 	var ue *usageError
 	var ae *apiError
 	var ne *networkError
+	var ie *integrityError
+	var pe *partialError
 	switch {
-	case errors.As(err, &ae):
+	case errors.As(err, &ae), errors.As(err, &ie), errors.As(err, &pe):
 		return exitAPI
 	case errors.As(err, &ne):
 		return exitNetwork
