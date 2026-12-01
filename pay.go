@@ -134,7 +134,7 @@ func resolveUserToken(cmd *cobra.Command) (string, error) {
 	}
 	token = strings.TrimSpace(token)
 	if token == "" {
-		return "", usageErrorf("a user access token is required: set BLAZIUM_USER_TOKEN or pass --user-token. A deploy key cannot call this")
+		return "", usageErrorf("a user access token is required: set BLAZIUM_USER_TOKEN or pass --user-token (create an account API key at https://blazium.games/settings/mcp or use an OAuth user access token; a deploy key cannot call this)")
 	}
 	return token, nil
 }
