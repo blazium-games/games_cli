@@ -193,9 +193,7 @@ func parse402Response(res *http.Response, body []byte, preferredRail string) ([]
 
 	// 2. Parse MPP WWW-Authenticate: Payment ... headers
 	for _, hdr := range res.Header.Values("WWW-Authenticate") {
-		for _, ch := range parseMPPAuthHeader(hdr) {
-			out = append(out, ch)
-		}
+		out = append(out, parseMPPAuthHeader(hdr)...)
 	}
 
 	// 3. Fallback: parse JSON body mpp_challenges / accepts if headers stripped by intermediate proxy.
