@@ -64,6 +64,40 @@ local function view(s, c, now)
     }
 end
 
+-- Gift keys are "gift:<to>:<day>:<from>" and the inbox is listed by the "gift:<to>:" prefix, so a recipient
+-- is one opaque id: no separator, and nothing the caller's own id is a prefix of.
+local function gift_recipient(to, caller)
+    if type(to) ~= "string" or not string.match(to, "^[%w_%-%.]+$") then
+        return nil
+    end
+    if string.sub(to, 1, #caller) == caller then
+        return nil
+    end
+    return to
+end
+
+local function gift_key(to, day, from)
+    return "gift:" .. to .. ":" .. day .. ":" .. from
+end
+
+-- A listed row is a heart for `caller` only when its key is exactly the one gift_send writes for that
+-- recipient, the stored sender and a day still inside the gift lifetime.
+local function gift_for(row, caller, c, now)
+    local from = type(row.value) == "table" and row.value.from or nil
+    if type(from) ~= "string" or from == "" or from == caller then
+        return false
+    end
+    local prefix = "gift:" .. caller .. ":"
+    if string.sub(row.key, 1, #prefix) ~= prefix then
+        return false
+    end
+    local day = tonumber(string.match(string.sub(row.key, #prefix + 1), "^(%d+):"))
+    if day == nil or day > state.day(now) or day < state.day(now - c.gift_ttl_sec) then
+        return false
+    end
+    return row.key == gift_key(caller, day, from)
+end
+
 local actions = {}
 
 actions["GET:status"] = function(req)
@@ -147,6 +181,10 @@ actions["POST:gift_send"] = function(req)
     if body.to == req.user.id then
         return router.fail(400, "self_gift", "you cannot send a heart to yourself")
     end
+    local to = gift_recipient(body.to, req.user.id)
+    if to == nil then
+        return router.fail(400, "bad_recipient", "to must be another player's id")
+    end
     local now = std.time.now()
     local today = state.day(now)
     local c = conf(req)
@@ -160,7 +198,7 @@ actions["POST:gift_send"] = function(req)
         return router.plan_limit("gifts_per_day", cap, "you have sent all of today's hearts")
     end
     -- The inbox lives in channel data: a player cannot write another player's data.user.
-    data.channel:set("gift:" .. body.to .. ":" .. today .. ":" .. req.user.id, { from = req.user.id, at = now }, { ttl = c.gift_ttl_sec })
+    data.channel:set(gift_key(to, today, req.user.id), { from = req.user.id, at = now }, { ttl = c.gift_ttl_sec })
     s.gsent = s.gsent + 1
     local version = state.save(KEY, s)
     return router.ok({ sent = true, gifts_sent_today = s.gsent }, version)
@@ -178,8 +216,10 @@ actions["POST:gift_claim"] = function(req)
     local rows = data.channel:list({ prefix = "gift:" .. req.user.id .. ":", limit = 20 })
     local claimed = 0
     for _, row in ipairs(rows) do
-        data.channel:delete(row.key)
-        claimed = claimed + 1
+        if gift_for(row, req.user.id, c, now) then
+            data.channel:delete(row.key)
+            claimed = claimed + 1
+        end
     end
     s.n = math.min(c.max, s.n + claimed)
     local version = state.save(KEY, s)
