@@ -150,7 +150,7 @@ func requireWebPack(osName, engine, version, variant string) error {
 		return nil
 	}
 	if strings.TrimSpace(engine) == "" || strings.TrimSpace(version) == "" || strings.TrimSpace(variant) == "" {
-		return usageErrorf("a web build needs web_engine, web_version, and web_variant")
+		return usageErrorf("a web build needs web_engine (godot, blazium, unreal, unity, web, or phaser), web_version, and web_variant (browser for phaser)")
 	}
 	return nil
 }

@@ -57,6 +57,10 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 	}
 	logf("Checksum: %s (%s)\n", checksum, sizeText(st.Size()))
 
+	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
+		return err
+	}
+	created := findBuild(client, asset.Type, asset.Version, asset.App.id(), platform) == nil
 	buildData, err := platformBuild(client, asset, platform)
 	if err != nil {
 		return err
@@ -65,15 +69,17 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 	printBuildIDs(buildData, platform)
 	appID, _ := buildData["app_id"].(string)
 
-	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
-		return err
-	}
 	logln("Uploading file...")
 	data, err := uploadBuildFile(client, buildFileUpload{
 		Path: tempZip, Size: st.Size(), Checksum: checksum, BuildID: buildID, Platform: platform, App: asset.App.id(),
 		WebEngine: asset.WebEngine, WebVersion: asset.WebVersion, WebVariant: asset.WebVariant, Offer: offerFrom(asset),
 	})
 	if err != nil {
+		if created {
+			if _, delErr := client.Delete("/tool/builds/" + url.PathEscape(buildID)); delErr != nil {
+				logf("Warning: the empty build %s was left in place: %v\n", buildID, delErr)
+			}
+		}
 		return err
 	}
 	fileUID, _ := data["file_uid"].(string)
