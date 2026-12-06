@@ -313,10 +313,12 @@ func (c *Client) PostForm(target string, fields url.Values) (*APIResponse, http.
 type formField struct{ Name, Value string }
 
 // formFile is one file part: Length bytes of Path starting at Offset, or the
-// whole file when Length < 0.
+// whole file when Length < 0. When File is set the part is read from that
+// handle, which the caller owns, and Path only names it.
 type formFile struct {
 	Field  string
 	Path   string
+	File   *os.File
 	Name   string
 	Offset int64
 	Length int64
@@ -352,12 +354,16 @@ func multipartBody(fields []formField, files []formFile) (io.Reader, int64, stri
 		}
 	}
 	for _, ff := range files {
-		fh, err := os.Open(ff.Path)
-		if err != nil {
-			closeAll()
-			return nil, 0, "", func() {}, usageErrorf("cannot open %s: %v", ff.Path, err)
+		fh := ff.File
+		if fh == nil {
+			var err error
+			fh, err = os.Open(ff.Path)
+			if err != nil {
+				closeAll()
+				return nil, 0, "", func() {}, usageErrorf("cannot open %s: %v", ff.Path, err)
+			}
+			handles = append(handles, fh)
 		}
-		handles = append(handles, fh)
 		length := ff.Length
 		if length < 0 {
 			st, err := fh.Stat()
