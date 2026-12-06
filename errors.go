@@ -69,7 +69,7 @@ var codeHints = map[int]string{
 	4038: "the build could not be identified; pass the build_id printed by chauffeur build.",
 	4039: "the build was not found for this deploy key's game.",
 	4512: "the listing is locked by moderation.",
-	4041: "os, arch, channel, checksum or filename is invalid. os: " + osHelp + "; arch: " + archHelp + "; build files must be .zip. A web build also needs web_engine, web_version, and web_variant.",
+	4041: "os, arch, channel, checksum or filename is invalid, or the web engine is not published. os: " + osHelp + "; arch: " + archHelp + "; build files must be .zip. A web build needs web_engine (godot, blazium, unreal, unity, web, or phaser), web_version, and web_variant (browser for phaser).",
 	4042: "the build request body is not valid JSON.",
 	4043: "the file is too large (5 GB per build file, 512 MB per symbol file).",
 	4044: "the chunk does not continue the upload session; chauffeur resumes from the server's position.",
