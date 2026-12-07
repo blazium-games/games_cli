@@ -103,7 +103,7 @@ var (
 var (
 	osHelp      = strings.Join(allowedOS, ", ")
 	archHelp    = strings.Join(allowedArch, ", ")
-	channelHelp = "1-32 lowercase letters, digits, - or _ (stable, beta, ...)"
+	channelHelp = "1-32 lowercase letters, digits, - or _ (stable, alpha, beta, or dev; a custom name is for managers)"
 )
 
 // normalizePlatform applies the same aliases as the services (darwin -> macos, amd64 -> x86_64, ...).
