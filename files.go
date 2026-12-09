@@ -26,6 +26,12 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 		return usageErrorf("%v", err)
 	}
 	logf("All %d files validated\n", len(filePaths))
+	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
+		return err
+	}
+	if err := scanWebPack(asset.WebEngine, filePaths, followSymlinks); err != nil {
+		return err
+	}
 	if asset.Symbols != "" {
 		up, err := prepareSymbols(asset.Symbols)
 		if err != nil {
@@ -57,9 +63,6 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 	}
 	logf("Checksum: %s (%s)\n", checksum, sizeText(st.Size()))
 
-	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
-		return err
-	}
 	created := findBuild(client, asset.Type, asset.Version, asset.App.id(), platform) == nil
 	buildData, err := platformBuild(client, asset, platform)
 	if err != nil {
