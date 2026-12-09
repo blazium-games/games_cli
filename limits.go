@@ -144,13 +144,20 @@ func validatePlatform(osName, arch, channel string) (PlatformSpec, error) {
 	return PlatformSpec{OS: osName, Arch: arch, Channel: channel}, nil
 }
 
-// requireWebPack checks the three fields a web zip must send to the upload service.
+// requireWebPack checks the three fields a web zip must send to the upload service
+// against the embedded engines.json, before any zip or API call.
 func requireWebPack(osName, engine, version, variant string) error {
 	if osName != "web" {
 		return nil
 	}
-	if strings.TrimSpace(engine) == "" || strings.TrimSpace(version) == "" || strings.TrimSpace(variant) == "" {
-		return usageErrorf("a web build needs web_engine (godot, blazium, unreal, unity, web, or phaser), web_version, and web_variant (browser for phaser)")
+	engine = strings.TrimSpace(engine)
+	version = strings.TrimSpace(version)
+	variant = strings.TrimSpace(variant)
+	if engine == "" || version == "" || variant == "" {
+		return usageErrorf("a web build needs web_engine (%s), web_version, and web_variant from the published catalog", webEngineList())
+	}
+	if !enginePublished(engine, version, variant) {
+		return usageErrorf("this engine version is not published for the web player: %s/%s/%s", engine, version, variant)
 	}
 	return nil
 }

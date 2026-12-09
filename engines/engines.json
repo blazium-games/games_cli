@@ -1,0 +1,1507 @@
+[
+  {
+    "engine": "godot",
+    "version": "4.7.2-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.2-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.2-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.1-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.1-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.1-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.7-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.3-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.3-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.3-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.3-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.3-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.3-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.2-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.2-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.2-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.1-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.1-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.1-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.6-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.2-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.2-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.2-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.1-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.1-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.1-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.5-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4.1-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4.1-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4.1-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.4-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.3-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.3-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.3-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.3-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.3-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.3-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.4-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.4-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.4-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.3-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.3-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.3-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.4-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.4-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.4-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.3-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.3-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.3-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.2-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.2-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.2-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.1-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.1-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0.1-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.0-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.3-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.3-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.2-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.2-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.1-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6.1-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.6-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.3-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.3-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.2-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.2-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.1-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5.1-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.5-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.5-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.5-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.5-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.4-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.4-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.4-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.3-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.3-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.2-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.2-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.1-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4.1-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.4-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.4-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.4-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.4-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.3-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.3-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.2-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.2-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.1-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3.1-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3-stable",
+    "variant": "webassembly_gdnative_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.3-stable",
+    "variant": "webassembly_threads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.2.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.2.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.2.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.1.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.1.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0.6-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0.5-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0.4-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0.3-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0.2-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0.1-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "3.0-stable",
+    "variant": "webassembly_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1.6-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1.5-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1.4-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1.3-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1.2-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1.1-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.1-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.0.4.1-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.0.3-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.0.2-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.0.1-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "2.0-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "godot",
+    "version": "1.1-stable",
+    "variant": "javascript_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.927",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.927",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.927",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.927",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.927",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.927",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.838",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.838",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.838",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.838",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.838",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.838",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.817",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.817",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.817",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.817",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.817",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.817",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.725",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.725",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.725",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.725",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.725",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.6.725",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.247",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.247",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.247",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.247",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.247",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.247",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.246",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.246",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.246",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.246",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.246",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.246",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.68",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.68",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.68",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.68",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.68",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.5.68",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.90",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.90",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.90",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.90",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.90",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.90",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.39",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.39",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.39",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.39",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.39",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.4.39",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.0",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.1",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.2",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.3",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.4",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.5",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.6",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.7",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.8",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.9",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.10",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.11",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.12",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.13",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.14",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.15",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.16",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.17",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.18",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.19",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.20",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.21",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.22",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.23",
+    "variant": "html5"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.26",
+    "variant": "pixel"
+  },
+  {
+    "engine": "unreal",
+    "version": "4.27",
+    "variant": "pixel"
+  },
+  {
+    "engine": "unreal",
+    "version": "5.0",
+    "variant": "pixel"
+  },
+  {
+    "engine": "unreal",
+    "version": "5.1",
+    "variant": "pixel"
+  },
+  {
+    "engine": "unreal",
+    "version": "5.8",
+    "variant": "pixel"
+  },
+  {
+    "engine": "phaser",
+    "version": "*",
+    "variant": "browser"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "babylon"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "cocos"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "construct"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "defold"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "flutter"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "melon"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "phaser"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "pixi"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "playcanvas"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "react"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "three"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "kaplay"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "p5"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "gdevelop"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "gamemaker"
+  },
+  {
+    "engine": "web",
+    "version": "1",
+    "variant": "custom"
+  }
+]
