@@ -137,6 +137,12 @@ var commandExamples = map[string][]string{
 	"sapi schedules run": {
 		"chauffeur sapi schedules run daily_reset",
 	},
+	"hosts add":    {"chauffeur hosts add --host api.example.com", "chauffeur hosts add --host studio.example --subdomains"},
+	"hosts list":   {"chauffeur hosts list", "chauffeur hosts list --json"},
+	"hosts remove": {"chauffeur hosts remove --id 4"},
+	"hosts verify": {"chauffeur hosts verify --id 4"},
+	"saas":         {"chauffeur saas --services notes", "chauffeur saas --services notes,board"},
+
 	"sapi secret delete": {"chauffeur sapi secret delete shop_hook"},
 	"sapi secret list":   {"chauffeur sapi secret list"},
 	"sapi secret set": {
