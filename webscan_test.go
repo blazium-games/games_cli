@@ -48,10 +48,10 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 		return p
 	}
 	clean := write("index.html", `<script src="app.js"></script><script src="https://api.blazium.online/v1"></script>`)
-	if err := scanWebPack("web", []string{clean}, false); err != nil {
+	if err := scanWebPack("web", []string{clean}, false, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := scanWebPack("godot", []string{write("gone.html", `https://moth-lanterns.fly.dev`)}, false); err != nil {
+	if err := scanWebPack("godot", []string{write("gone.html", `https://moth-lanterns.fly.dev`)}, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -71,21 +71,21 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 	}
 	for _, tc := range cases {
 		p := write(tc.name, tc.body)
-		if err := scanWebPack("phaser", []string{p}, false); err == nil {
+		if err := scanWebPack("phaser", []string{p}, false, nil); err == nil {
 			t.Fatalf("%s accepted", tc.name)
 		}
 	}
 	license := write("phaser-license.txt", "https://moth-lanterns.fly.dev")
 	page := write("ok.html", `<script src="https://sapi.blazium.online"></script>`)
-	if err := scanWebPack("web", []string{page, license}, false); err != nil {
+	if err := scanWebPack("web", []string{page, license}, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	big := write("big.js", strings.Repeat("a", webTextFileLimit+1))
-	if err := scanWebPack("web", []string{big}, false); err == nil {
+	if err := scanWebPack("web", []string{big}, false, nil); err == nil {
 		t.Fatal("oversized script accepted")
 	}
 	reserved := write("play.js", "var x=1")
-	if err := scanWebPack("web", []string{reserved}, false); err == nil {
+	if err := scanWebPack("web", []string{reserved}, false, nil); err == nil {
 		t.Fatal("reserved play.js accepted")
 	}
 	if err := requireWebPack("web", "web", "1", "custom"); err != nil {

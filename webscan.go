@@ -57,11 +57,19 @@ func blaziumHost(host string) bool {
 	return strings.HasSuffix(host, ".blazium.games") || strings.HasSuffix(host, ".blazium.online")
 }
 
-func outsideURL(raw string, protocolRelative bool) string {
+func pageHostOK(host string, allow func(string) bool) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if blaziumHost(host) {
+		return true
+	}
+	return allow != nil && allow(host)
+}
+
+func outsideURL(raw string, protocolRelative bool, allow func(string) bool) string {
 	raw = strings.TrimRight(raw, ".,;")
 	if protocolRelative {
 		u, err := url.Parse("https:" + raw)
-		if err != nil || u.User != nil || u.Hostname() == "" || !blaziumHost(u.Hostname()) {
+		if err != nil || u.User != nil || u.Hostname() == "" || !pageHostOK(u.Hostname(), allow) {
 			return raw
 		}
 		return ""
@@ -72,17 +80,17 @@ func outsideURL(raw string, protocolRelative bool) string {
 	}
 	switch strings.ToLower(u.Scheme) {
 	case "https", "wss":
-		if blaziumHost(u.Hostname()) {
+		if pageHostOK(u.Hostname(), allow) {
 			return ""
 		}
 	}
 	return raw
 }
 
-func outsideHost(body []byte) string {
+func outsideHost(body []byte, allow func(string) bool) string {
 	text := string(body)
 	for _, raw := range schemeURL.FindAllString(text, -1) {
-		if bad := outsideURL(raw, false); bad != "" {
+		if bad := outsideURL(raw, false, allow); bad != "" {
 			return bad
 		}
 	}
@@ -90,7 +98,7 @@ func outsideHost(body []byte) string {
 		if len(m) < 2 {
 			continue
 		}
-		if bad := outsideURL(m[1], true); bad != "" {
+		if bad := outsideURL(m[1], true, allow); bad != "" {
 			return bad
 		}
 	}
@@ -113,8 +121,8 @@ func sessionRefusal(body []byte) string {
 	return ""
 }
 
-func rejectPageText(name string, body []byte) error {
-	if bad := outsideHost(body); bad != "" {
+func rejectPageText(name string, body []byte, allow func(string) bool) error {
+	if bad := outsideHost(body, allow); bad != "" {
 		return fmt.Errorf("%s contains %s", name, bad)
 	}
 	if why := sessionRefusal(body); why != "" {
@@ -125,7 +133,7 @@ func rejectPageText(name string, body []byte) error {
 
 // scanWebPack checks the bytes that would be zipped. It does not create a zip
 // or call the upload service.
-func scanWebPack(engine string, filePaths []string, follow bool) error {
+func scanWebPack(engine string, filePaths []string, follow bool, allow func(string) bool) error {
 	if !pageEngine(engine) {
 		return nil
 	}
@@ -134,14 +142,14 @@ func scanWebPack(engine string, filePaths []string, follow bool) error {
 		return usageErrorf("%v", err)
 	}
 	for i, filePath := range filePaths {
-		if err := scanWebFile(names[i], filePath, follow); err != nil {
+		if err := scanWebFile(names[i], filePath, follow, allow); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func scanWebFile(name, filePath string, follow bool) error {
+func scanWebFile(name, filePath string, follow bool, allow func(string) bool) error {
 	info, err := os.Lstat(filePath)
 	if err != nil {
 		return usageErrorf("failed to open file %s: %v", filePath, err)
@@ -171,7 +179,7 @@ func scanWebFile(name, filePath string, follow bool) error {
 	if err != nil {
 		return usageErrorf("failed to open file %s: %v", filePath, err)
 	}
-	if err := rejectPageText(name, body); err != nil {
+	if err := rejectPageText(name, body, allow); err != nil {
 		return usageErrorf("%v", err)
 	}
 	return nil
