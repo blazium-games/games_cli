@@ -26,7 +26,7 @@ func TestEnginePublishedMatchesCatalog(t *testing.T) {
 	if enginePublished("web", "1", "Custom") {
 		t.Fatal("variant compare folded case")
 	}
-	if !strings.Contains(webEngineList(), "web") || !strings.Contains(codeHints[4041], "reads the play session") || !strings.Contains(codeHints[4041], "outside Blazium") {
+	if !strings.Contains(webEngineList(), "web") || !strings.Contains(codeHints[4041], "reads the play session") || !strings.Contains(codeHints[4041], "not allowed") {
 		t.Fatal(webEngineList(), codeHints[4041])
 	}
 	if strings.Contains(webVariantFlagHelp(), "web_nothreads_release") {
@@ -48,10 +48,10 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 		return p
 	}
 	clean := write("index.html", `<script src="app.js"></script><script src="https://api.blazium.online/v1"></script>`)
-	if err := scanWebPack("web", []string{clean}, false, nil); err != nil {
+	if err := scanWebPack("web", []string{clean}, false, nil, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := scanWebPack("godot", []string{write("gone.html", `https://moth-lanterns.fly.dev`)}, false, nil); err != nil {
+	if err := scanWebPack("godot", []string{write("gone.html", `https://moth-lanterns.fly.dev`)}, false, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
@@ -59,7 +59,7 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 		body string
 	}{
 		{"http.html", `http://api.blazium.online`},
-		{"fly.js", `https://moth-lanterns.fly.dev/api`},
+		{"fly.js", `fetch("https://moth-lanterns.fly.dev/api")`},
 		{"rel.css", `url(//cdn.example/a.png)`},
 		{"evil.svg", `https://blazium.online.evil.example`},
 		{"user.json", `{"u":"https://user@api.blazium.online"}`},
@@ -71,24 +71,65 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 	}
 	for _, tc := range cases {
 		p := write(tc.name, tc.body)
-		if err := scanWebPack("phaser", []string{p}, false, nil); err == nil {
+		if err := scanWebPack("phaser", []string{p}, false, nil, false); err == nil {
 			t.Fatalf("%s accepted", tc.name)
 		}
 	}
 	license := write("phaser-license.txt", "https://moth-lanterns.fly.dev")
 	page := write("ok.html", `<script src="https://sapi.blazium.online"></script>`)
-	if err := scanWebPack("web", []string{page, license}, false, nil); err != nil {
+	if err := scanWebPack("web", []string{page, license}, false, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	big := write("big.js", strings.Repeat("a", webTextFileLimit+1))
-	if err := scanWebPack("web", []string{big}, false, nil); err == nil {
+	if err := scanWebPack("web", []string{big}, false, nil, false); err == nil {
 		t.Fatal("oversized script accepted")
 	}
 	reserved := write("play.js", "var x=1")
-	if err := scanWebPack("web", []string{reserved}, false, nil); err == nil {
+	if err := scanWebPack("web", []string{reserved}, false, nil, false); err == nil {
 		t.Fatal("reserved play.js accepted")
 	}
 	if err := requireWebPack("web", "web", "1", "custom"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHostAllowMatchesConnectSrc(t *testing.T) {
+	allow := hostAllow(
+		[]any{
+			map[string]any{"host": "api.example.com", "state": "verified"},
+			map[string]any{"host": "old.example.com", "state": "grandfathered"},
+			map[string]any{"host": "wait.example.com", "state": "pending"},
+			map[string]any{"host": "over.example.com", "state": "paused", "paused": true},
+			map[string]any{"host": "studio.example", "wildcard": true, "state": "verified"},
+			map[string]any{"host": "api.example.com", "port": "8443", "scheme": "wss", "state": "verified"},
+		},
+		[]any{map[string]any{"slug": "notes", "host": "notes.example.com", "wildcard": true}},
+		[]any{"notes"},
+	)
+	ok := func(raw string) {
+		t.Helper()
+		if err := rejectPageText("app.js", []byte(raw), allow, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	no := func(raw string) {
+		t.Helper()
+		if err := rejectPageText("app.js", []byte(raw), allow, false); err == nil {
+			t.Fatalf("accepted %s", raw)
+		}
+	}
+	ok(`fetch("https://api.example.com/v1")`)
+	ok(`fetch("wss://old.example.com/v1")`)
+	ok(`fetch("https://cdn.studio.example/a.js")`)
+	ok(`fetch("https://a.notes.example.com/v1")`)
+	ok(`fetch("wss://api.example.com:8443/v1")`)
+	no(`fetch("https://wait.example.com/v1")`)
+	no(`fetch("https://over.example.com/v1")`)
+	no(`fetch("https://studio.example/v1")`)
+	no(`fetch("https://a.b.studio.example/v1")`)
+	no(`fetch("https://api.example.com:8443/v1")`)
+	no(`fetch("https://notes.example.com/v1")`)
+	if err := rejectPageText("app.js", []byte(`fetch("https://api.example.com/v1")`), nil, true); err == nil || !strings.Contains(err.Error(), "could not be loaded") {
 		t.Fatal(err)
 	}
 }

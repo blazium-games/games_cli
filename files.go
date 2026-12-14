@@ -29,7 +29,8 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
 		return err
 	}
-	if err := scanWebPack(asset.WebEngine, filePaths, followSymlinks, client.pageHosts(asset)); err != nil {
+	allow, hostsUnreadable := client.pageHosts(asset)
+	if err := scanWebPack(asset.WebEngine, filePaths, followSymlinks, allow, hostsUnreadable); err != nil {
 		return err
 	}
 	if asset.Symbols != "" {

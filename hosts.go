@@ -7,40 +7,45 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (c *Client) pageHosts(asset *FilesAsset) func(string) bool {
+func (c *Client) pageHosts(asset *FilesAsset) (pageAllow, bool) {
 	if c == nil || asset == nil || !pageEngine(asset.WebEngine) {
-		return nil
+		return nil, false
 	}
 	resp, err := c.GetJSON("/tool/web-player/hosts")
 	if err != nil || resp == nil || resp.Data == nil {
-		return nil
+		return nil, true
 	}
-	return hostAllow(resp.Data["connect_hosts"], resp.Data["saas_catalog"], resp.Data["saas_services"])
+	return hostAllow(resp.Data["connect_hosts"], resp.Data["saas_catalog"], resp.Data["saas_services"]), false
 }
 
-func hostAllow(hostsAny, catalogAny, enabledAny any) func(string) bool {
-	exact := map[string]bool{}
-	wild := []string{}
-	add := func(host string, wildcard bool) {
+func hostAllow(hostsAny, catalogAny, enabledAny any) pageAllow {
+	var slots []pageSlot
+	add := func(host, port, scheme string, wildcard bool) {
 		host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
 		if host == "" {
 			return
 		}
-		if wildcard {
-			wild = append(wild, host)
-			return
+		if port != "" && scheme != "https" && scheme != "wss" {
+			scheme = "https"
 		}
-		exact[host] = true
+		if port == "" {
+			scheme = ""
+		}
+		slots = append(slots, pageSlot{host: host, port: port, scheme: scheme, wildcard: wildcard})
 	}
 	if rows, ok := hostsAny.([]any); ok {
 		for _, item := range rows {
 			row, _ := item.(map[string]any)
-			if row == nil || row["state"] != "verified" {
+			if row == nil {
+				continue
+			}
+			state, _ := row["state"].(string)
+			paused, _ := row["paused"].(bool)
+			if paused || (state != "verified" && state != "grandfathered") {
 				continue
 			}
 			wildcard, _ := row["wildcard"].(bool)
-			host, _ := row["host"].(string)
-			add(host, wildcard)
+			add(str(row["host"]), str(row["port"]), str(row["scheme"]), wildcard)
 		}
 	}
 	enabled := map[string]bool{}
@@ -58,23 +63,14 @@ func hostAllow(hostsAny, catalogAny, enabledAny any) func(string) bool {
 				continue
 			}
 			wildcard, _ := row["wildcard"].(bool)
-			add(str(row["host"]), wildcard)
+			add(str(row["host"]), "", "", wildcard)
 		}
 	}
-	if len(exact) == 0 && len(wild) == 0 {
+	if len(slots) == 0 {
 		return nil
 	}
-	return func(host string) bool {
-		host = strings.ToLower(strings.TrimSuffix(host, "."))
-		if exact[host] {
-			return true
-		}
-		for _, apex := range wild {
-			if host == apex || strings.HasSuffix(host, "."+apex) {
-				return true
-			}
-		}
-		return false
+	return func(scheme, host, port string) bool {
+		return slotAllows(scheme, host, port, slots)
 	}
 }
 
