@@ -162,6 +162,44 @@ func requireWebPack(osName, engine, version, variant string) error {
 	return nil
 }
 
+// validateWebPackFields checks web_pack and export_targets the same way the upload service does.
+// A download build sends neither. A web build with both empty is a browser pack and no export targets.
+func validateWebPackFields(osName, pack, exports string) error {
+	pack = strings.ToLower(strings.TrimSpace(pack))
+	exports = strings.TrimSpace(exports)
+	if osName != "web" {
+		if pack != "" || exports != "" {
+			return usageErrorf("web_pack and export_targets are only for os web")
+		}
+		return nil
+	}
+	if pack == "" {
+		pack = "browser"
+	}
+	switch pack {
+	case "browser", "tiktok", "douyin", "wechat":
+	default:
+		return usageErrorf("web_pack must be browser, tiktok, douyin, or wechat")
+	}
+	allowed := map[string]bool{
+		"playables": true, "devvit": true, "itch": true, "newgrounds": true,
+		"yandex": true, "crazygames": true, "poki": true, "meta": true, "gamedistribution": true,
+	}
+	for _, part := range strings.FieldsFunc(exports, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
+		part = strings.ToLower(strings.TrimSpace(part))
+		if part == "" {
+			continue
+		}
+		if !allowed[part] {
+			return usageErrorf("unknown export target %s", part)
+		}
+		if pack != "browser" {
+			return usageErrorf("a mini-game pack cannot use export targets")
+		}
+	}
+	return nil
+}
+
 // validateFilter checks optional os/arch/channel filters (empty is allowed).
 func validateFilter(osName, arch, channel string) (string, string, string, error) {
 	osName, arch, channel = normalizePlatform(osName, arch, channel)

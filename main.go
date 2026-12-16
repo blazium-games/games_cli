@@ -186,6 +186,12 @@ same choices the website's build row has. Leave them all out and the choice save
 		if v, _ := cmd.Flags().GetString("web-variant"); v != "" {
 			a.WebVariant = v
 		}
+		if v, _ := cmd.Flags().GetString("web-pack"); v != "" {
+			a.WebPack = v
+		}
+		if v, _ := cmd.Flags().GetString("export-targets"); v != "" {
+			a.ExportTargets = v
+		}
 		if cmd.Flags().Changed("demo") {
 			a.Demo, _ = cmd.Flags().GetBool("demo")
 		}
@@ -435,6 +441,8 @@ func init() {
 	addfilesCmd.Flags().String("web-engine", "", webEngineFlagHelp())
 	addfilesCmd.Flags().String("web-version", "", webVersionFlagHelp())
 	addfilesCmd.Flags().String("web-variant", "", webVariantFlagHelp())
+	addfilesCmd.Flags().String("web-pack", "", "Web pack profile: browser, tiktok, douyin, or wechat")
+	addfilesCmd.Flags().String("export-targets", "", "Comma-separated export targets for a browser pack, such as itch,poki")
 	addfilesCmd.Flags().String("symbols", "", symbolsUsage)
 	addfilesCmd.Flags().Bool("demo", false, "Mark this os=web build as the browser demo (shown as a Demo on the store and played by visitors who have not bought the game)")
 	addfilesCmd.Flags().Bool("for-sale", false, "Sell this build on its own (needs --price-cents)")

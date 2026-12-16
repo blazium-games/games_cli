@@ -31,9 +31,11 @@ type buildFileUpload struct {
 	BuildID    string
 	Platform   PlatformSpec
 	App        string
-	WebEngine  string
-	WebVersion string
-	WebVariant string
+	WebEngine     string
+	WebVersion    string
+	WebVariant    string
+	WebPack       string
+	ExportTargets string
 	// Offer is the designation sent with the file; nil sends none, so the publisher's saved choice stays.
 	Offer *fileOffer
 }
@@ -83,10 +85,16 @@ func (u buildFileUpload) fields() []formField {
 		out = append(out, formField{"app", u.App})
 	}
 	if u.Platform.OS == "web" {
+		pack := u.WebPack
+		if pack == "" {
+			pack = "browser"
+		}
 		out = append(out,
 			formField{"web_engine", u.WebEngine},
 			formField{"web_version", u.WebVersion},
 			formField{"web_variant", u.WebVariant},
+			formField{"web_pack", pack},
+			formField{"export_targets", u.ExportTargets},
 		)
 	}
 	if u.Offer != nil {

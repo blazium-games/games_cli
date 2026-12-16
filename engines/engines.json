@@ -1533,5 +1533,20 @@
     "engine": "web",
     "version": "1",
     "variant": "custom"
+  },
+  {
+    "engine": "unity",
+    "version": "*",
+    "variant": "webgl"
+  },
+  {
+    "engine": "unreal",
+    "version": "5.8",
+    "variant": "webgpu"
+  },
+  {
+    "engine": "unreal",
+    "version": "5.9",
+    "variant": "webgpu"
   }
 ]

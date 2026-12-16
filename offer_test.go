@@ -26,6 +26,38 @@ func TestUploadSendsNoOfferUnlessAsked(t *testing.T) {
 	}
 }
 
+func TestWebPackAndExportTargetsAreSent(t *testing.T) {
+	if err := requireWebPack("web", "unity", "*", "webgl"); err != nil {
+		t.Fatal(err)
+	}
+	if err := requireWebPack("web", "unreal", "5.9", "webgpu"); err != nil {
+		t.Fatal(err)
+	}
+	if err := requireWebPack("web", "web", "1", "defold"); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateWebPackFields("web", "browser", "itch,poki"); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateWebPackFields("web", "tiktok", "itch"); err == nil {
+		t.Fatal("a mini-game pack accepted an export target")
+	}
+	u := buildFileUpload{
+		BuildID: "b1", Platform: PlatformSpec{OS: "web", Arch: "wasm32", Channel: "stable"}, Checksum: "c",
+		WebEngine: "unity", WebVersion: "*", WebVariant: "webgl", WebPack: "browser", ExportTargets: "itch",
+	}
+	if v, ok := fieldValue(u.fields(), "web_pack"); !ok || v != "browser" {
+		t.Fatalf("web_pack = %q, %v", v, ok)
+	}
+	if v, ok := fieldValue(u.fields(), "export_targets"); !ok || v != "itch" {
+		t.Fatalf("export_targets = %q, %v", v, ok)
+	}
+	plain := buildFileUpload{BuildID: "b1", Platform: PlatformSpec{OS: "web", Arch: "wasm32", Channel: "stable"}, Checksum: "c"}
+	if v, ok := fieldValue(plain.fields(), "web_pack"); !ok || v != "browser" {
+		t.Fatalf("default web_pack = %q, %v", v, ok)
+	}
+}
+
 func TestDemoFlagIsSentWithTheFile(t *testing.T) {
 	asset := &FilesAsset{OS: "web", Demo: true}
 	u := buildFileUpload{BuildID: "b1", Platform: PlatformSpec{OS: "web", Arch: "wasm32", Channel: "stable"}, Checksum: "c", Offer: offerFrom(asset)}
