@@ -1,6 +1,36 @@
 [
   {
     "engine": "godot",
+    "version": "4.8-stable",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.8-stable",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.8-stable",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.8-stable",
+    "variant": "web_release"
+  },
+  {
+    "engine": "godot",
+    "version": "4.8-stable",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "godot",
+    "version": "4.8-stable",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "godot",
     "version": "4.7.2-stable",
     "variant": "web_dlink_nothreads_release"
   },
