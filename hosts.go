@@ -100,7 +100,7 @@ var hostsAddWild bool
 
 var hostsAddCmd = &cobra.Command{
 	Use:   "add --host <hostname>",
-	Short: "Start a TXT check for one hostname",
+	Short: "Save a hostname and print its stable TXT value",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		client, err := deployClient(cmd)
 		if err != nil {
