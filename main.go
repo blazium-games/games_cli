@@ -406,10 +406,12 @@ func init() {
 	pf.Bool("secret-stdin", false, "Read the deploy key secret from the first line of stdin")
 	pf.StringVarP(&apiURL, "url", "", defaultAPIURL, "API base URL (overrides BLAZIUM_API_URL)")
 	pf.String("upload", defaultUploadURL, "Upload service base URL (overrides BLAZIUM_UPLOAD_URL)")
+	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). Sent as X-Game-UID.")
 	pf.BoolVar(&jsonOutput, "json", false, "Print the result as one JSON object on stdout; progress goes to stderr")
 
 	viper.BindPFlag("access", pf.Lookup("access"))
 	viper.BindPFlag("secret", pf.Lookup("secret"))
+	viper.BindPFlag("game_uid", pf.Lookup("game"))
 	viper.BindPFlag("url", pf.Lookup("url"))
 	viper.BindPFlag("upload", pf.Lookup("upload"))
 
@@ -480,6 +482,8 @@ func initConfig() {
 	viper.SetEnvPrefix("BLAZIUM")
 	viper.BindEnv("access", "BLAZIUM_ACCESS_TOKEN")
 	viper.BindEnv("secret", "BLAZIUM_SECRET_KEY")
+	viper.BindEnv("bearer", "BLAZIUM_BEARER_TOKEN")
+	viper.BindEnv("game_uid", "BLAZIUM_GAME_UID")
 	viper.BindEnv("url", "BLAZIUM_API_URL")
 	viper.BindEnv("upload", "BLAZIUM_UPLOAD_URL")
 	viper.SetDefault("url", defaultAPIURL)
@@ -488,11 +492,36 @@ func initConfig() {
 }
 
 // deployClient builds an authenticated client from flags and environment.
+// Accepts either a per-game deploy key (BLAZIUM_ACCESS_TOKEN + BLAZIUM_SECRET_KEY)
+// or a developer Bearer JWT (BLAZIUM_BEARER_TOKEN, with optional BLAZIUM_GAME_UID).
 func deployClient(cmd *cobra.Command) (*Client, error) {
 	token := strings.TrimSpace(viper.GetString("access"))
 	secret, err := resolveSecret(cmd)
 	if err != nil {
 		return nil, err
+	}
+	bearer := strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN"))
+	gameUID := strings.TrimSpace(viper.GetString("game_uid"))
+	if gameUID == "" {
+		gameUID = strings.TrimSpace(os.Getenv("BLAZIUM_GAME_UID"))
+	}
+	if cmd != nil {
+		if fl := cmd.Flags().Lookup("game"); fl != nil && fl.Changed {
+			if v, err := cmd.Flags().GetString("game"); err == nil && strings.TrimSpace(v) != "" {
+				gameUID = strings.TrimSpace(v)
+			}
+		}
+	}
+
+	if token == "" && secret == "" && bearer != "" {
+		for _, u := range []string{viper.GetString("url"), viper.GetString("upload")} {
+			if err := checkServiceURL(u); err != nil {
+				return nil, err
+			}
+		}
+		client := NewBearerClient(viper.GetString("url"), bearer, gameUID)
+		client.SetUploadURL(viper.GetString("upload"))
+		return client, nil
 	}
 	if token == "" {
 		return nil, usageErrorf("the deploy key access token is missing: set BLAZIUM_ACCESS_TOKEN (or --access)")
