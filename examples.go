@@ -152,7 +152,9 @@ var commandExamples = map[string][]string{
 	"sapi status":   {"chauffeur sapi status", "chauffeur sapi status --json"},
 	"sapi test":     {"chauffeur sapi test --dir sapi", "chauffeur sapi test --dir sapi --binary ./games_sapi --plan premium"},
 	"sapi usage":    {"chauffeur sapi usage", "chauffeur sapi usage --json"},
-	"sapi validate": {"chauffeur sapi validate --dir sapi", "chauffeur sapi validate --dir sapi --plan business"},
+	"sapi validate":     {"chauffeur sapi validate --dir sapi", "chauffeur sapi validate --dir sapi --plan business"},
+	"analytics convert": {"chauffeur analytics convert --in items.csv --mode references --entity-type item --out items_manifest.json", "chauffeur analytics convert --in events.yaml --mode schema --flatten"},
+	"analytics sync":    {"chauffeur analytics sync --in items_manifest.json --game <game_uid> --dry-run", "chauffeur analytics sync --in items.csv --game <game_uid> --entity-type item"},
 }
 
 // walkCommands calls fn for the command and every visible command under it.
