@@ -1,0 +1,495 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
+)
+
+const analyticsMaxObjectDepth = 2
+
+type convertedField struct {
+	Name          string   `json:"name"`
+	Type          string   `json:"type"`
+	Required      bool     `json:"required,omitempty"`
+	RefEntityType string   `json:"ref_entity_type,omitempty"`
+	EnumValues    []string `json:"enum_values,omitempty"`
+}
+
+type convertedSchema struct {
+	EventName   string           `json:"event_name"`
+	Description string           `json:"description,omitempty"`
+	Enabled     bool             `json:"enabled"`
+	Fields      []convertedField `json:"fields"`
+}
+
+type convertedReference struct {
+	EntityType string         `json:"entity_type"`
+	EntityID   string         `json:"entity_id"`
+	Name       string         `json:"name"`
+	Category   string         `json:"category,omitempty"`
+	ImageURL   string         `json:"image_url,omitempty"`
+	Attributes map[string]any `json:"attributes,omitempty"`
+}
+
+func objectDepth(v any, depth int) int {
+	switch x := v.(type) {
+	case map[string]any:
+		best := depth + 1
+		for _, child := range x {
+			if d := objectDepth(child, depth+1); d > best {
+				best = d
+			}
+		}
+		return best
+	case []any:
+		best := depth + 1
+		for _, child := range x {
+			if d := objectDepth(child, depth+1); d > best {
+				best = d
+			}
+		}
+		return best
+	default:
+		return depth
+	}
+}
+
+func flattenMapToDepth2(in map[string]any) map[string]any {
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		switch sub := v.(type) {
+		case map[string]any:
+			flat := make(map[string]any)
+			var walk func(prefix string, m map[string]any)
+			walk = func(prefix string, m map[string]any) {
+				for ck, cv := range m {
+					key := ck
+					if prefix != "" {
+						key = prefix + "_" + ck
+					}
+					if nested, ok := cv.(map[string]any); ok {
+						walk(key, nested)
+					} else {
+						flat[key] = cv
+					}
+				}
+			}
+			walk("", sub)
+			out[k] = flat
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func inferFieldType(v any) string {
+	switch x := v.(type) {
+	case bool:
+		return "bool"
+	case int, int64, int32:
+		return "int"
+	case float64:
+		if x == float64(int64(x)) {
+			return "int"
+		}
+		return "float"
+	case string:
+		s := strings.TrimSpace(x)
+		if s == "true" || s == "false" {
+			return "bool"
+		}
+		if _, err := strconv.ParseInt(s, 10, 64); err == nil {
+			return "int"
+		}
+		if _, err := strconv.ParseFloat(s, 64); err == nil {
+			return "float"
+		}
+		return "string"
+	default:
+		return "string"
+	}
+}
+
+func detectFormat(path, explicit string) string {
+	if explicit != "" && explicit != "auto" {
+		return strings.ToLower(explicit)
+	}
+	ext := strings.ToLower(filepath.Ext(path))
+	switch ext {
+	case ".json":
+		return "json"
+	case ".yml", ".yaml":
+		return "yaml"
+	case ".csv":
+		return "csv"
+	case ".tsv":
+		return "tsv"
+	case ".ini", ".cfg":
+		return "ini"
+	case ".toml":
+		return "toml"
+	default:
+		return "json"
+	}
+}
+
+func parseRecordsFromBytes(raw []byte, format string) ([]map[string]any, error) {
+	switch format {
+	case "json":
+		var arr []map[string]any
+		if err := json.Unmarshal(raw, &arr); err == nil {
+			return arr, nil
+		}
+		var obj map[string]any
+		if err := json.Unmarshal(raw, &obj); err != nil {
+			return nil, fmt.Errorf("parse json: %w", err)
+		}
+		return expandObjectRecords(obj), nil
+	case "yaml", "yml":
+		var arr []map[string]any
+		if err := yaml.Unmarshal(raw, &arr); err == nil && len(arr) > 0 {
+			return arr, nil
+		}
+		var obj map[string]any
+		if err := yaml.Unmarshal(raw, &obj); err != nil {
+			return nil, fmt.Errorf("parse yaml: %w", err)
+		}
+		return expandObjectRecords(obj), nil
+	case "csv", "tsv":
+		r := csv.NewReader(bytes.NewReader(raw))
+		if format == "tsv" {
+			r.Comma = '\t'
+		}
+		rows, err := r.ReadAll()
+		if err != nil {
+			return nil, fmt.Errorf("parse %s: %w", format, err)
+		}
+		if len(rows) < 2 {
+			return nil, fmt.Errorf("%s requires a header row and at least one data row", format)
+		}
+		headers := rows[0]
+		out := make([]map[string]any, 0, len(rows)-1)
+		for _, row := range rows[1:] {
+			rec := make(map[string]any, len(headers))
+			for i, h := range headers {
+				if i < len(row) {
+					rec[strings.TrimSpace(h)] = strings.TrimSpace(row[i])
+				}
+			}
+			out = append(out, rec)
+		}
+		return out, nil
+	case "ini", "cfg", "toml":
+		return parseSectionedKV(raw)
+	default:
+		return nil, fmt.Errorf("unsupported format %q", format)
+	}
+}
+
+func expandObjectRecords(obj map[string]any) []map[string]any {
+	keys := make([]string, 0, len(obj))
+	for k := range obj {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]map[string]any, 0, len(keys))
+	for _, k := range keys {
+		if m, ok := obj[k].(map[string]any); ok {
+			rec := make(map[string]any, len(m)+1)
+			rec["id"] = k
+			for mk, mv := range m {
+				rec[mk] = mv
+			}
+			out = append(out, rec)
+		}
+	}
+	if len(out) == 0 && len(obj) > 0 {
+		return []map[string]any{obj}
+	}
+	return out
+}
+
+func parseSectionedKV(raw []byte) ([]map[string]any, error) {
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
+	var out []map[string]any
+	var cur map[string]any
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			sec := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(line, "["), "]"))
+			cur = map[string]any{"id": sec}
+			out = append(out, cur)
+			continue
+		}
+		idx := strings.Index(line, "=")
+		if idx <= 0 {
+			continue
+		}
+		k := strings.TrimSpace(line[:idx])
+		v := strings.Trim(strings.TrimSpace(line[idx+1:]), `"'`)
+		if cur == nil {
+			cur = map[string]any{}
+			out = append(out, cur)
+		}
+		cur[k] = v
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func convertRecordsToReferences(records []map[string]any, entityType, idField, nameField, imageField, categoryField string, flatten bool) ([]convertedReference, error) {
+	if entityType == "" {
+		entityType = "item"
+	}
+	out := make([]convertedReference, 0, len(records))
+	for i, rec := range records {
+		idVal := strings.TrimSpace(fmt.Sprint(rec[idField]))
+		if idVal == "" || idVal == "<nil>" {
+			return nil, fmt.Errorf("record %d missing %q", i, idField)
+		}
+		nameVal := strings.TrimSpace(fmt.Sprint(rec[nameField]))
+		if nameVal == "" || nameVal == "<nil>" {
+			nameVal = idVal
+		}
+		attrs := make(map[string]any)
+		for k, v := range rec {
+			if k == idField || k == nameField || k == imageField || k == categoryField {
+				continue
+			}
+			attrs[k] = v
+		}
+		if objectDepth(attrs, 0) > analyticsMaxObjectDepth {
+			if !flatten {
+				return nil, fmt.Errorf("record %d (%s) attributes exceed maximum object depth of %d (use --flatten to flatten)", i, idVal, analyticsMaxObjectDepth)
+			}
+			attrs = flattenMapToDepth2(attrs)
+		}
+		img := ""
+		if v, ok := rec[imageField]; ok && v != nil {
+			img = strings.TrimSpace(fmt.Sprint(v))
+		}
+		cat := ""
+		if v, ok := rec[categoryField]; ok && v != nil {
+			cat = strings.TrimSpace(fmt.Sprint(v))
+		}
+		out = append(out, convertedReference{
+			EntityType: entityType,
+			EntityID:   idVal,
+			Name:       nameVal,
+			Category:   cat,
+			ImageURL:   img,
+			Attributes: attrs,
+		})
+	}
+	return out, nil
+}
+
+func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]convertedSchema, error) {
+	byEvent := map[string]map[string]string{}
+	for i, rec := range records {
+		if objectDepth(rec, 0) > analyticsMaxObjectDepth {
+			if !flatten {
+				return nil, fmt.Errorf("record %d exceeds maximum object depth of %d (use --flatten to flatten)", i, analyticsMaxObjectDepth)
+			}
+			rec = flattenMapToDepth2(rec)
+		}
+		evName := strings.TrimSpace(strings.ToLower(fmt.Sprint(rec["event"])))
+		if evName == "" || evName == "<nil>" {
+			evName = strings.TrimSpace(strings.ToLower(fmt.Sprint(rec["event_name"])))
+		}
+		if evName == "" || evName == "<nil>" {
+			evName = "custom_event"
+		}
+		if byEvent[evName] == nil {
+			byEvent[evName] = map[string]string{}
+		}
+		for k, v := range rec {
+			if k == "event" || k == "event_name" {
+				continue
+			}
+			if _, exists := byEvent[evName][k]; !exists {
+				byEvent[evName][k] = inferFieldType(v)
+			}
+		}
+	}
+	names := make([]string, 0, len(byEvent))
+	for n := range byEvent {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	out := make([]convertedSchema, 0, len(names))
+	for _, n := range names {
+		fNames := make([]string, 0, len(byEvent[n]))
+		for fk := range byEvent[n] {
+			fNames = append(fNames, fk)
+		}
+		sort.Strings(fNames)
+		fields := make([]convertedField, 0, len(fNames))
+		for _, fk := range fNames {
+			fields = append(fields, convertedField{Name: fk, Type: byEvent[n][fk]})
+		}
+		out = append(out, convertedSchema{EventName: n, Enabled: true, Fields: fields})
+	}
+	return out, nil
+}
+
+func init() {
+	var inPath, outPath, format, mode, entityType, idField, nameField, imageField, categoryField, gameID, apiBase string
+	var flatten, dryRun bool
+
+	analyticsRootCmd := &cobra.Command{
+		Use:   "analytics",
+		Short: "Convert and sync custom analytics event schemas and reference entities",
+	}
+
+	convertCmd := &cobra.Command{
+		Use:   "convert",
+		Short: "Convert JSON, YAML, CSV, TSV, INI, or TOML into Blazium Games analytics schemas or references",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if inPath == "" {
+				return fmt.Errorf("--in is required")
+			}
+			raw, err := os.ReadFile(inPath)
+			if err != nil {
+				return err
+			}
+			recs, err := parseRecordsFromBytes(raw, detectFormat(inPath, format))
+			if err != nil {
+				return err
+			}
+			var payload map[string]any
+			if mode == "schema" {
+				schemas, err := convertRecordsToSchemas(recs, flatten)
+				if err != nil {
+					return err
+				}
+				payload = map[string]any{"schemas": schemas}
+			} else {
+				refs, err := convertRecordsToReferences(recs, entityType, idField, nameField, imageField, categoryField, flatten)
+				if err != nil {
+					return err
+				}
+				payload = map[string]any{"references": refs}
+			}
+			encoded, err := json.MarshalIndent(payload, "", "  ")
+			if err != nil {
+				return err
+			}
+			if outPath == "" || dryRun {
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), string(encoded))
+				return nil
+			}
+			return os.WriteFile(outPath, encoded, 0o644)
+		},
+	}
+	convertCmd.Flags().StringVar(&inPath, "in", "", "Input file path (JSON, YAML, CSV, TSV, INI, TOML)")
+	convertCmd.Flags().StringVar(&outPath, "out", "", "Output JSON manifest path (defaults to stdout)")
+	convertCmd.Flags().StringVar(&format, "format", "auto", "Input format: auto|json|yaml|csv|tsv|ini|toml")
+	convertCmd.Flags().StringVar(&mode, "mode", "references", "Conversion mode: references|schema")
+	convertCmd.Flags().StringVar(&entityType, "entity-type", "item", "Reference entity_type (e.g. item, level, weapon)")
+	convertCmd.Flags().StringVar(&idField, "id-field", "id", "Column/key holding entity_id")
+	convertCmd.Flags().StringVar(&nameField, "name-field", "name", "Column/key holding display name")
+	convertCmd.Flags().StringVar(&imageField, "image-field", "image_url", "Column/key holding image_url")
+	convertCmd.Flags().StringVar(&categoryField, "category-field", "category", "Column/key holding category")
+	convertCmd.Flags().BoolVar(&flatten, "flatten", false, "Flatten nested objects deeper than depth 2 instead of failing")
+	convertCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print converted output without writing --out")
+
+	syncCmd := &cobra.Command{
+		Use:   "sync",
+		Short: "Sync analytics schemas or references to Blazium Games (reads BLAZIUM_BEARER_TOKEN from env)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if inPath == "" || gameID == "" {
+				return fmt.Errorf("--in and --game are required")
+			}
+			bearer := strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN"))
+			if bearer == "" {
+				return fmt.Errorf("BLAZIUM_BEARER_TOKEN environment variable is required (never pass tokens via CLI flags)")
+			}
+			raw, err := os.ReadFile(inPath)
+			if err != nil {
+				return err
+			}
+			var body map[string]any
+			if err := json.Unmarshal(raw, &body); err != nil {
+				recs, perr := parseRecordsFromBytes(raw, detectFormat(inPath, format))
+				if perr != nil {
+					return perr
+				}
+				if mode == "schema" {
+					schemas, cerr := convertRecordsToSchemas(recs, flatten)
+					if cerr != nil {
+						return cerr
+					}
+					body = map[string]any{"schemas": schemas}
+				} else {
+					refs, cerr := convertRecordsToReferences(recs, entityType, idField, nameField, imageField, categoryField, flatten)
+					if cerr != nil {
+						return cerr
+					}
+					body = map[string]any{"references": refs}
+				}
+			}
+			body["dry_run"] = dryRun
+			endpoint := "/private/games/" + gameID + "/analytics/references"
+			if _, isSchema := body["schemas"]; isSchema || mode == "schema" {
+				endpoint = "/private/games/" + gameID + "/analytics/schemas"
+			}
+			base := strings.TrimRight(apiBase, "/")
+			if base == "" {
+				base = "https://api.blazium.online/api/v1"
+			}
+			payload, _ := json.Marshal(body)
+			req, err := http.NewRequest(http.MethodPut, base+endpoint, bytes.NewReader(payload))
+			if err != nil {
+				return err
+			}
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+bearer)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				return err
+			}
+			defer resp.Body.Close()
+			respBody, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode >= 300 {
+				return fmt.Errorf("sync failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+			}
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), string(respBody))
+			return nil
+		},
+	}
+	syncCmd.Flags().StringVar(&inPath, "in", "", "Manifest or raw JSON/YAML/CSV/TSV/INI/TOML path")
+	syncCmd.Flags().StringVar(&gameID, "game", "", "Blazium Games asset UID")
+	syncCmd.Flags().StringVar(&apiBase, "api-url", "https://api.blazium.online/api/v1", "Blazium Games API base URL")
+	syncCmd.Flags().StringVar(&format, "format", "auto", "Input format: auto|json|yaml|csv|tsv|ini|toml")
+	syncCmd.Flags().StringVar(&mode, "mode", "references", "Sync mode: references|schema")
+	syncCmd.Flags().StringVar(&entityType, "entity-type", "item", "Reference entity_type")
+	syncCmd.Flags().StringVar(&idField, "id-field", "id", "Column/key holding entity_id")
+	syncCmd.Flags().StringVar(&nameField, "name-field", "name", "Column/key holding display name")
+	syncCmd.Flags().StringVar(&imageField, "image-field", "image_url", "Column/key holding image_url")
+	syncCmd.Flags().StringVar(&categoryField, "category-field", "category", "Column/key holding category")
+	syncCmd.Flags().BoolVar(&flatten, "flatten", false, "Flatten nested objects deeper than depth 2")
+	syncCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate against plan data limits without writing")
+
+	analyticsRootCmd.AddCommand(convertCmd, syncCmd)
+	rootCmd.AddCommand(analyticsRootCmd)
+}
