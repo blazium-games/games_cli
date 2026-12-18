@@ -22,6 +22,8 @@ type Client struct {
 	uploadURL   string
 	accessToken string
 	secretKey   string
+	bearerToken string
+	gameUID     string
 	httpClient  *http.Client
 }
 
@@ -33,6 +35,29 @@ func NewClient(baseURL, accessToken, secretKey string) *Client {
 		secretKey:   secretKey,
 		httpClient:  newHTTPClient(),
 	}
+}
+
+// NewBearerClient creates an authenticated HTTP client using a developer Bearer JWT
+// (and optional game UID) instead of a per-game deploy key.
+func NewBearerClient(baseURL, bearerToken, gameUID string) *Client {
+	return &Client{
+		baseURL:     strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		bearerToken: strings.TrimSpace(bearerToken),
+		gameUID:     strings.TrimSpace(gameUID),
+		httpClient:  newHTTPClient(),
+	}
+}
+
+func (c *Client) applyAuth(req *http.Request) {
+	if c.bearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+c.bearerToken)
+		if c.gameUID != "" {
+			req.Header.Set("X-Game-UID", c.gameUID)
+		}
+		return
+	}
+	req.Header.Set("X-Access-Token", c.accessToken)
+	req.Header.Set("X-Secret-Key", c.secretKey)
 }
 
 // credentialHeaders are dropped when a redirect leaves the original host.
@@ -126,8 +151,7 @@ func (c *Client) newRequest(method, target string, body io.Reader) (*http.Reques
 	if err != nil {
 		return nil, usageErrorf("invalid URL %s: %v", redactURL(target), err)
 	}
-	req.Header.Set("X-Access-Token", c.accessToken)
-	req.Header.Set("X-Secret-Key", c.secretKey)
+	c.applyAuth(req)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "chauffeur/"+version)
 	return req, nil
@@ -138,7 +162,7 @@ func (c *Client) newRequest(method, target string, body io.Reader) (*http.Reques
 func (c *Client) do(req *http.Request) (*APIResponse, http.Header, error) {
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, nil, &networkError{err: scrubError(err, c.secretKey, c.accessToken)}
+		return nil, nil, &networkError{err: scrubError(err, c.secretKey, c.accessToken, c.bearerToken)}
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
@@ -260,13 +284,12 @@ func (c *Client) download(rawURL string) (*http.Response, error) {
 	}
 	api, _ := url.Parse(c.baseURL)
 	if api != nil && strings.EqualFold(u.Host, api.Host) {
-		req.Header.Set("X-Access-Token", c.accessToken)
-		req.Header.Set("X-Secret-Key", c.secretKey)
+		c.applyAuth(req)
 	}
 	req.Header.Set("User-Agent", "chauffeur/"+version)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, &networkError{err: scrubError(err, c.secretKey, c.accessToken)}
+		return nil, &networkError{err: scrubError(err, c.secretKey, c.accessToken, c.bearerToken)}
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
