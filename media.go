@@ -23,45 +23,58 @@ var imageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/g
 // checkImage validates one image the way games_service does: type sniffed from
 // the bytes (not the extension), then the slot's pixel bounds, aspect and file size.
 func checkImage(path string, slot imageSlot) error {
-	f, err := os.Open(path)
+	f, _, err := openImage(path, slot)
 	if err != nil {
-		return usageErrorf("cannot open image %s: %v", path, err)
+		return err
 	}
-	defer f.Close()
+	return f.Close()
+}
+
+// openImage opens path without following a symlink and checks it as
+// checkImage does. It returns the open file and the size that was checked;
+// upload exactly those bytes from that handle.
+func openImage(path string, slot imageSlot) (*os.File, int64, error) {
+	f, err := openNoSymlink(path)
+	if err != nil {
+		return nil, 0, usageErrorf("cannot open image %s: %v", path, err)
+	}
+	size, err := checkImageFile(f, path, slot)
+	if err != nil {
+		f.Close()
+		return nil, 0, err
+	}
+	return f, size, nil
+}
+
+func checkImageFile(f *os.File, path string, slot imageSlot) (int64, error) {
 	st, err := f.Stat()
 	if err != nil {
-		return usageErrorf("cannot read image %s: %v", path, err)
-	}
-	if st.IsDir() {
-		return usageErrorf("%s is a directory, not an image", path)
+		return 0, usageErrorf("cannot read image %s: %v", path, err)
 	}
 	if st.Size() > slot.maxBytes {
-		return usageErrorf("%s is %s; %s must be at most %s", path, sizeText(st.Size()), slot.article(), imageByteText(slot.maxBytes))
+		return 0, usageErrorf("%s is %s; %s must be at most %s", path, sizeText(st.Size()), slot.article(), imageByteText(slot.maxBytes))
 	}
 	head := make([]byte, 512)
-	n, _ := io.ReadFull(f, head)
+	n, _ := io.ReadFull(io.NewSectionReader(f, 0, st.Size()), head)
 	ctype := http.DetectContentType(head[:n])
 	if !imageTypes[ctype] {
-		return usageErrorf("%s is %s; %s must be PNG, JPEG, GIF or WebP", path, ctype, slot.article())
+		return 0, usageErrorf("%s is %s; %s must be PNG, JPEG, GIF or WebP", path, ctype, slot.article())
 	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return usageErrorf("cannot read image %s: %v", path, err)
-	}
-	cfg, _, err := image.DecodeConfig(f)
+	cfg, _, err := image.DecodeConfig(io.NewSectionReader(f, 0, st.Size()))
 	if err != nil {
-		return usageErrorf("%s could not be decoded as an image: %v", path, err)
+		return 0, usageErrorf("%s could not be decoded as an image: %v", path, err)
 	}
 	if cfg.Width < slot.minW || cfg.Height < slot.minH {
-		return usageErrorf("%s is %dx%d; %s minimum is %dx%d", path, cfg.Width, cfg.Height, slot.article()+"'s", slot.minW, slot.minH)
+		return 0, usageErrorf("%s is %dx%d; %s minimum is %dx%d", path, cfg.Width, cfg.Height, slot.article()+"'s", slot.minW, slot.minH)
 	}
 	if cfg.Width > slot.maxW || cfg.Height > slot.maxH {
-		return usageErrorf("%s is %dx%d; %s maximum is %dx%d", path, cfg.Width, cfg.Height, slot.article()+"'s", slot.maxW, slot.maxH)
+		return 0, usageErrorf("%s is %dx%d; %s maximum is %dx%d", path, cfg.Width, cfg.Height, slot.article()+"'s", slot.maxW, slot.maxH)
 	}
 	ratio := float64(cfg.Width) / float64(cfg.Height)
 	if ratio < slot.ratioMin || ratio > slot.ratioMax {
-		return usageErrorf("%s is %dx%d; %s must be %s", path, cfg.Width, cfg.Height, slot.article(), slot.shape())
+		return 0, usageErrorf("%s is %dx%d; %s must be %s", path, cfg.Width, cfg.Height, slot.article(), slot.shape())
 	}
-	return nil
+	return st.Size(), nil
 }
 
 // mediaState is GET /tool/media.
@@ -134,18 +147,22 @@ func addMedia(c *Client, kind string, paths []string, position int) (mediaState,
 	if position >= maxGalleryImages {
 		return mediaState{}, usageErrorf("--position must be 0-%d", maxGalleryImages-1)
 	}
+	files := make([]formFile, 0, len(paths))
+	defer func() {
+		for _, f := range files {
+			f.File.Close()
+		}
+	}()
 	for _, p := range paths {
-		if err := checkImage(p, slotForKind(kind)); err != nil {
+		f, size, err := openImage(p, slotForKind(kind))
+		if err != nil {
 			return mediaState{}, err
 		}
+		files = append(files, formFile{Field: "file", Path: p, File: f, Length: size})
 	}
 	fields := []formField{{"kind", kind}}
 	if position >= 0 && kind == "gallery" {
 		fields = append(fields, formField{"position", strconv.Itoa(position)})
-	}
-	files := make([]formFile, len(paths))
-	for i, p := range paths {
-		files[i] = formFile{Field: "file", Path: p, Length: -1}
 	}
 	resp, _, err := c.PostMultipart(c.buildURL("/tool/media"), fields, files, nil)
 	if err != nil {
