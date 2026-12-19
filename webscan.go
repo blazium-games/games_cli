@@ -214,7 +214,7 @@ func sessionRefusal(text string) string {
 	lower := strings.ToLower(text)
 	for _, needle := range []string{
 		"__host-play", "play-token", "playtoken", "document.cookie",
-		"<base", "serviceworker", "<iframe", "<frame", "<object", "<embed",
+		"<base", "serviceworker", "srcdoc", "<frame", "<object", "<embed",
 	} {
 		if strings.Contains(lower, needle) {
 			return "reads the play session"

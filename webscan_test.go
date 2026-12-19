@@ -51,6 +51,13 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 	if err := scanWebPack("web", []string{clean}, false, nil, false); err != nil {
 		t.Fatal(err)
 	}
+	allowVerified := func(scheme, host, port string) bool {
+		return scheme == "https" && host == "verified.example.com" && port == ""
+	}
+	framed := write("framed.html", `<iframe src="https://verified.example.com/play"></iframe>`)
+	if err := scanWebPack("web", []string{framed}, false, allowVerified, false); err != nil {
+		t.Fatal(err)
+	}
 	if err := scanWebPack("godot", []string{write("gone.html", `https://moth-lanterns.fly.dev`)}, false, nil, false); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +73,9 @@ func TestPageScanRefusesOutsideHostsAndSessionReads(t *testing.T) {
 		{"token.html", `<meta name="play-token">`},
 		{"base.html", `<base href="/">`},
 		{"sw.js", `navigator.serviceWorker.register("sw.js")`},
-		{"frame.html", `<iframe src="about:blank">`},
+		{"srcdoc.html", `<iframe srcdoc="<p>hi</p>">`},
+		{"evil_iframe.html", `<iframe src="https://evil.example/">`},
+		{"frame.html", `<frame src="about:blank">`},
 		{"star.js", `parent.postMessage(msg, "*")`},
 	}
 	for _, tc := range cases {
