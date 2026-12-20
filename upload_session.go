@@ -175,6 +175,9 @@ func classifyUpload(data map[string]any) (map[string]any, error) {
 		if msg == "" {
 			msg = "the upload did not pass processing"
 		}
+		if status == "infected" {
+			msg = infectedMessage(data, msg)
+		}
 		return nil, &apiError{Status: http.StatusConflict, Message: msg}
 	default:
 		if status == "" {
@@ -182,6 +185,32 @@ func classifyUpload(data map[string]any) (map[string]any, error) {
 		}
 		return nil, &apiError{Status: http.StatusConflict, Message: "unexpected upload status " + status}
 	}
+}
+
+// infectedMessage names each file the virus scan flagged, with its signature
+// and SHA256, from the virus_details the service returns. A staff member can
+// approve a false positive by that SHA256. Without details it keeps msg.
+func infectedMessage(data map[string]any, msg string) string {
+	list, _ := data["virus_details"].([]any)
+	var b strings.Builder
+	for _, item := range list {
+		d, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		path, _ := d["file_path"].(string)
+		virus, _ := d["virus_name"].(string)
+		sha, _ := d["file_sha256"].(string)
+		fmt.Fprintf(&b, "\n  file: %s\n  signature: %s", path, virus)
+		if sha != "" {
+			fmt.Fprintf(&b, "\n  sha256: %s", sha)
+		}
+	}
+	if b.Len() == 0 {
+		return msg
+	}
+	return "the virus scan flagged this upload:" + b.String() +
+		"\nIf this is a false positive, send the sha256 and signature to Blazium staff for approval."
 }
 
 func idempotencyKey(checksum, buildID string) string {

@@ -5,6 +5,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 
@@ -14,6 +15,10 @@ import (
 // symlinkRaceRounds is large enough that a lookup of the path followed by a
 // separate open almost always observes the path change between the two calls.
 const symlinkRaceRounds = 180
+
+// symlinkRaceMaxRounds caps the extra rounds run when the swapper has not yet
+// landed on both outcomes. The no-follow check still runs on every round.
+const symlinkRaceMaxRounds = symlinkRaceRounds * 10
 
 // flipBetweenFileAndSymlink atomically exchanges name in dir between a regular
 // file and a symlink to secret until stop returns. The two directory entries
@@ -42,6 +47,8 @@ func flipBetweenFileAndSymlink(t *testing.T, dir, name, secret string) (stop fun
 		for !stopped.Load() {
 			_ = unix.Renameat2(dirfd, symName, dirfd, name, unix.RENAME_EXCHANGE)
 			_ = unix.Renameat2(dirfd, regName, dirfd, name, unix.RENAME_EXCHANGE)
+			// Yield so the writer runs between swaps, even on a busy or single-CPU runner.
+			runtime.Gosched()
 		}
 	}()
 	return func() {
@@ -58,7 +65,10 @@ func flipBetweenFileAndSymlink(t *testing.T, dir, name, secret string) (stop fun
 func assertRaceKeptSecret(t *testing.T, secret string, rounds int, write func() error) {
 	t.Helper()
 	successes, refusals := 0, 0
-	for i := 0; i < rounds; i++ {
+	for i := 0; i < symlinkRaceMaxRounds; i++ {
+		if i >= rounds && successes > 0 && refusals > 0 {
+			break
+		}
 		err := write()
 		got, readErr := os.ReadFile(secret)
 		if readErr != nil || string(got) != localFileSentinel {
