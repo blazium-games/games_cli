@@ -82,6 +82,13 @@ func ProcessBuild(client *Client, config *ParsedConfig) error {
 			return &apiError{Status: 200, Message: "the service did not return a build_id"}
 		}
 		printBuildIDs(resp.Data, p)
+		if p.OS != "" {
+			// chauffeur build registers metadata only. The build has no files until addfiles runs.
+			logf("  No files yet. Attach them with chauffeur addfiles using the same version, os, arch and channel (%s %s/%s %s), or the upload creates a second build and this one stays empty.\n", asset.Version, p.OS, p.Arch, p.Channel)
+			if p.Channel == "stable" {
+				logln("  A stable build stays private until promote_build (or the website) points the stable channel at it.")
+			}
+		}
 		appID, _ := resp.Data["app_id"].(string)
 		results = append(results, buildResult{BuildID: buildUID, AppID: appID, App: asset.App.id(), OS: p.OS, Arch: p.Arch, Channel: p.Channel})
 	}

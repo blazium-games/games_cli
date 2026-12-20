@@ -102,6 +102,12 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 	}
 
 	logln("Upload completed successfully")
+	if created {
+		logf("Created a new build record for %s/%s (%s). If chauffeur build registered this version with other os, arch or channel values, that earlier record has no files: remove it with delete_build on MCP or the website.\n", platform.OS, platform.Arch, platform.Channel)
+	}
+	if platform.Channel == "stable" {
+		logln("This build is on the stable channel and stays private until promote_build (or the website) points the stable channel at it.")
+	}
 	if jsonOutput {
 		return emit(map[string]any{"ok": true, "builds": []buildResult{result}})
 	}
