@@ -119,6 +119,12 @@ func getMedia(c *Client) (mediaState, error) {
 // addMedia uploads a cover, a thumbnail, or 1-10 gallery images. position < 0
 // appends gallery images.
 func addMedia(c *Client, kind string, paths []string, position int) (mediaState, error) {
+	return addMediaFit(c, kind, paths, position, false)
+}
+
+// addMediaFit is addMedia. With fit, an image larger than the slot allows is
+// scaled down to fit before upload (see prepareImage).
+func addMediaFit(c *Client, kind string, paths []string, position int, fit bool) (mediaState, error) {
 	switch kind {
 	case "cover", "thumbnail":
 		if len(paths) != 1 {
@@ -134,17 +140,28 @@ func addMedia(c *Client, kind string, paths []string, position int) (mediaState,
 	if position >= maxGalleryImages {
 		return mediaState{}, usageErrorf("--position must be 0-%d", maxGalleryImages-1)
 	}
-	for _, p := range paths {
-		if err := checkImage(p, slotForKind(kind)); err != nil {
+	slot := slotForKind(kind)
+	uploads := make([]string, len(paths))
+	for i, p := range paths {
+		use, cleanup, err := prepareImage(p, slot, fit)
+		defer cleanup()
+		if err != nil {
 			return mediaState{}, err
 		}
+		if err := checkImage(use, slot); err != nil {
+			if !fit && isOversize(err) {
+				return mediaState{}, usageErrorf("%v Run again with --fit to scale it down.", err)
+			}
+			return mediaState{}, err
+		}
+		uploads[i] = use
 	}
 	fields := []formField{{"kind", kind}}
 	if position >= 0 && kind == "gallery" {
 		fields = append(fields, formField{"position", strconv.Itoa(position)})
 	}
-	files := make([]formFile, len(paths))
-	for i, p := range paths {
+	files := make([]formFile, len(uploads))
+	for i, p := range uploads {
 		files[i] = formFile{Field: "file", Path: p, Length: -1}
 	}
 	resp, _, err := c.PostMultipart(c.buildURL("/tool/media"), fields, files, nil)
@@ -296,7 +313,8 @@ func singleImageCmd(kind string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			m, err := addMedia(c, kind, args, -1)
+			fit, _ := cmd.Flags().GetBool("fit")
+			m, err := addMediaFit(c, kind, args, -1, fit)
 			if err != nil {
 				return err
 			}
@@ -320,7 +338,8 @@ inserted at that index (0 is first) and the rest shift down.
 		if err != nil {
 			return err
 		}
-		m, err := addMedia(c, "gallery", args, pos)
+		fit, _ := cmd.Flags().GetBool("fit")
+		m, err := addMediaFit(c, "gallery", args, pos, fit)
 		if err != nil {
 			return err
 		}
@@ -424,5 +443,9 @@ func init() {
 	mediaAddCmd.Flags().Int("position", -1, fmt.Sprintf("Insert at this gallery index (0-%d); default appends", maxGalleryImages-1))
 	mediaMoveCmd.Flags().Int("to", -1, "New gallery index (0 is first)")
 	_ = mediaMoveCmd.MarkFlagRequired("to")
-	mediaCmd.AddCommand(mediaListCmd, singleImageCmd("cover"), singleImageCmd("thumbnail"), mediaAddCmd, mediaDeleteCmd, mediaMoveCmd, mediaOrderCmd)
+	coverCmd, thumbnailCmd := singleImageCmd("cover"), singleImageCmd("thumbnail")
+	for _, c := range []*cobra.Command{coverCmd, thumbnailCmd, mediaAddCmd} {
+		c.Flags().Bool("fit", false, fitFlagHelp)
+	}
+	mediaCmd.AddCommand(mediaListCmd, coverCmd, thumbnailCmd, mediaAddCmd, mediaDeleteCmd, mediaMoveCmd, mediaOrderCmd)
 }
