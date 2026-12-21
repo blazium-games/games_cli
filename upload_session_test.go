@@ -30,6 +30,7 @@ type fakeUploader struct {
 	sessions   int
 	current    string
 	expireAt   int  // forget the session once it holds this many bytes
+	busyLast   int  // refuse this many last chunks because the scan queue is full (429 4292)
 	failWrite  bool // reject one chunk as unwritten (400 4044 with current_size)
 }
 
@@ -111,6 +112,11 @@ func (f *fakeUploader) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if start != int64(len(f.data)) {
 			writeEnvelope(w, 409, nil, 4044, "range mismatch", map[string]any{"current_size": len(f.data)})
+			return
+		}
+		if end == total-1 && f.busyLast > 0 {
+			f.busyLast--
+			writeEnvelope(w, 429, nil, 4292, "this account already has uploads waiting for a scan", nil)
 			return
 		}
 		mr, err := r.MultipartReader()
