@@ -3,7 +3,9 @@ package main
 import (
 	"archive/zip"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -49,6 +51,7 @@ func zipEntryNames(filePaths []string) ([]string, error) {
 			base = parent
 		}
 	}
+	base = outsideAppBundle(base, abs)
 	names := make([]string, len(abs))
 	seen := map[string]string{}
 	for i, a := range abs {
@@ -74,6 +77,56 @@ func zipEntryNames(filePaths []string) ([]string, error) {
 		names[i] = name
 	}
 	return names, nil
+}
+
+// outsideAppBundle moves base above a macOS app that holds every file. Without
+// it the app's own folder counts as shared and is dropped, and Game.app comes
+// out as a loose Contents or MacOS folder that macOS can't open. A folder only
+// named .app, with no Contents folder on the way to the files, is left alone.
+func outsideAppBundle(base string, files []string) string {
+	if base == "" {
+		return base
+	}
+	for dir := base; ; {
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return base
+		}
+		if strings.EqualFold(filepath.Ext(dir), ".app") && holdsContents(dir, files) {
+			base = parent
+		}
+		dir = parent
+	}
+}
+
+func holdsContents(app string, files []string) bool {
+	contents := filepath.Join(app, "Contents")
+	for _, f := range files {
+		if withinDir(f, contents) {
+			return true
+		}
+	}
+	return false
+}
+
+// isProgram reports whether a file starts like something an operating system
+// runs: an ELF or Mach-O binary, or a script with a #! line. Windows has no
+// executable bit, and CI artifact stores drop it, so the zip sets it for these.
+func isProgram(head []byte) bool {
+	if len(head) >= 2 && head[0] == '#' && head[1] == '!' {
+		return true
+	}
+	if len(head) < 8 {
+		return false
+	}
+	switch binary.BigEndian.Uint32(head) {
+	case 0x7f454c46, // ELF
+		0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe: // Mach-O
+		return true
+	case 0xcafebabe, 0xcafebabf: // universal Mach-O, or a Java class file, whose next number is its version (45 and up)
+		return binary.BigEndian.Uint32(head[4:]) < 45
+	}
+	return false
 }
 
 func withinDir(path, dir string) bool {
@@ -132,6 +185,19 @@ func createZip(outputPath string, filePaths []string, followSymlinks bool) error
 
 		header.Name = names[i]
 		header.Method = zip.Deflate
+		head := make([]byte, 8)
+		n, err := io.ReadFull(srcFile, head)
+		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+			srcFile.Close()
+			return fmt.Errorf("failed to read %s: %w", filePath, err)
+		}
+		if _, err := srcFile.Seek(0, io.SeekStart); err != nil {
+			srcFile.Close()
+			return fmt.Errorf("failed to read %s: %w", filePath, err)
+		}
+		if isProgram(head[:n]) {
+			header.SetMode(info.Mode() | 0o111)
+		}
 
 		// Create the file in the zip
 		writer, err := zipWriter.CreateHeader(header)

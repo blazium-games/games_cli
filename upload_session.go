@@ -105,13 +105,15 @@ func uploadBuildFile(c *Client, u buildFileUpload) (map[string]any, error) {
 	var err error
 	if u.Size <= singleShotMaxBytes {
 		headers := map[string]string{"Idempotency-Key": idempotencyKey(u.Checksum, u.BuildID)}
-		data, err = withRetry("upload", func() (map[string]any, error) {
-			resp, _, err := c.PostMultipart(c.filesURL("/tool/upload/files"), u.fields(),
-				[]formFile{{Field: "file", Path: u.Path, Length: -1}}, headers)
-			if err != nil {
-				return nil, err
-			}
-			return resp.Data, nil
+		data, err = waitForScanQueue(func() (map[string]any, error) {
+			return withRetry("upload", func() (map[string]any, error) {
+				resp, _, err := c.PostMultipart(c.filesURL("/tool/upload/files"), u.fields(),
+					[]formFile{{Field: "file", Path: u.Path, Length: -1}}, headers)
+				if err != nil {
+					return nil, err
+				}
+				return resp.Data, nil
+			})
 		})
 	} else {
 		data, err = uploadInChunks(c, u)
@@ -217,6 +219,38 @@ func idempotencyKey(checksum, buildID string) string {
 	return checksum + ":" + buildID
 }
 
+// scanQueueWait is how long an upload waits for a place in the virus scan
+// queue, and scanQueuePause is the wait between tries. Tests shrink both.
+var (
+	scanQueueWait  = 45 * time.Minute
+	scanQueuePause = 20 * time.Second
+)
+
+// scanQueueBusy is an upload refused because the scan queue is full, for this
+// account (4292) or for everyone (5032). Builds for several systems uploaded at
+// the same time meet it; it clears by itself when a scan ends.
+func scanQueueBusy(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ((ae.Status == http.StatusTooManyRequests && ae.Code == 4292) ||
+		(ae.Status == http.StatusServiceUnavailable && ae.Code == 5032))
+}
+
+// waitForScanQueue runs upload again while the scan queue has no place for it.
+func waitForScanQueue(upload func() (map[string]any, error)) (map[string]any, error) {
+	deadline := time.Now().Add(scanQueueWait)
+	for told := false; ; {
+		data, err := upload()
+		if err == nil || !scanQueueBusy(err) || time.Now().Add(scanQueuePause).After(deadline) {
+			return data, err
+		}
+		if !told {
+			logf("  other uploads are being scanned; waiting for a place (up to %s)\n", scanQueueWait)
+			told = true
+		}
+		time.Sleep(scanQueuePause)
+	}
+}
+
 // withRetry retries network errors, rate limits and server errors with backoff.
 func withRetry(what string, call func() (map[string]any, error)) (map[string]any, error) {
 	var lastErr error
@@ -226,7 +260,7 @@ func withRetry(what string, call func() (map[string]any, error)) (map[string]any
 			return data, nil
 		}
 		lastErr = err
-		if !shouldRetry(err) || attempt == maxChunkTries {
+		if !shouldRetry(err) || scanQueueBusy(err) || attempt == maxChunkTries {
 			break
 		}
 		wait := backoff(attempt)
@@ -284,6 +318,8 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 	}
 
 	tries, reopened, stalled := 0, 0, 0
+	var queueDeadline time.Time
+	waiting := false
 	for offset < u.Size {
 		length := min(chunkBytes, u.Size-offset)
 		resp, _, err := c.PostMultipart(c.filesURL("/tool/upload/files"), nil,
@@ -294,6 +330,20 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 			})
 		if err != nil {
 			var ae *apiError
+			// The last chunk needs a place in the scan queue. Send it again once
+			// one is free; a service that closed the session answers 4045 below.
+			if scanQueueBusy(err) {
+				if !waiting {
+					waiting = true
+					queueDeadline = time.Now().Add(scanQueueWait)
+					logf("  other uploads are being scanned; waiting for a place (up to %s)\n", scanQueueWait)
+				}
+				if time.Now().Add(scanQueuePause).After(queueDeadline) {
+					return nil, err
+				}
+				time.Sleep(scanQueuePause)
+				continue
+			}
 			tries++
 			isAPI := errors.As(err, &ae)
 			// 4045: the session expired or the server lost it. Start over in a new one.

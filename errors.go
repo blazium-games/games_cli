@@ -94,6 +94,8 @@ var codeHints = map[int]string{
 	4317: "that channel is not one of this game's release channels.",
 	4322: "the Scripted API service is unavailable; try again shortly.",
 	4290: "rate limited; wait a while and try again.",
+	4292: "this account already has uploads waiting for a virus scan; try again when one finishes.",
+	5032: "the virus scan queue is full; try again in a few minutes.",
 	4291: "too many open upload sessions for this game; wait for one to finish or expire.",
 	// MCP events feed (JSON-RPC style codes).
 	-32601: "MCP events are not turned on yet.",
