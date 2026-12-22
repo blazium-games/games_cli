@@ -84,6 +84,18 @@ chauffeur info
 
 `chauffeur events list` prints recent `bug.created`, `build.scanned` or `crash.created` events for the deploy key's game (`--event`, `--since 24h`, `--limit 50`), and `chauffeur events tail` prints new ones as they arrive, polling at the interval the server asks for (at least 10 seconds) until Ctrl+C. `--json` prints one JSON line per event, and `--cursor` resumes after a printed event. A deploy key reads only those three events for its own game; agents use the MCP events methods for the rest. Events are off until the platform turns on MCP events. See [MCP events](https://docs.blazium.games/docs/mcp/events).
 
+## Identify the release in telemetry
+
+Register the commit or version that the app sends in `X-Build-Id` when it cannot know the generated build UUID at compile time.
+
+```bash
+chauffeur build --asset build.yml --external-id "$GITHUB_SHA" --json
+```
+
+Use `asset.external_id` in a build or addfiles YAML file, or override it with `--external-id`. Quote the value in YAML. Use 1–64 ASCII letters, numbers, periods, hyphens, underscores or plus signs, starting with a letter or number. Keep it unique within each project, OS, architecture and channel. Include the target platform and channel when sending telemetry for a release used on multiple targets.
+
+The server still returns a generated `build_id` for symbols and per-build reporting. Register the ID on the first build upload. When addfiles reuses an existing build it leaves that build unchanged. Run `chauffeur build` to register a missing ID. A conflicting registration for the same target fails.
+
 ## Crashes and file downloads
 
 The deploy key that uploads builds also reads this game's crash reports, symbols and build files, so a CI job can pull them down:

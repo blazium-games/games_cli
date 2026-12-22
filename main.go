@@ -66,6 +66,38 @@ func appFromCmd(cmd *cobra.Command, current *AppSpec) (*AppSpec, error) {
 	return appFromFlags(current, id, name), nil
 }
 
+// addExternalIDFlag registers --external-id, the app's own commit or release
+// version that its telemetry reports for this build.
+func addExternalIDFlag(cmd *cobra.Command) {
+	cmd.Flags().String("external-id", "", "Commit or release version your app reports in telemetry for this build, kept per platform and channel: "+externalIDHelp+" (optional)")
+}
+
+// externalIDFromCmd returns --external-id over the file's value. A given flag
+// is checked exactly as typed (never trimmed), so an empty or padded value fails.
+func externalIDFromCmd(cmd *cobra.Command, current string) (string, error) {
+	if !cmd.Flags().Changed("external-id") {
+		return current, nil
+	}
+	v, _ := cmd.Flags().GetString("external-id")
+	if v == "" {
+		return "", usageErrorf("--external-id needs a value: %s", externalIDHelp)
+	}
+	if err := validateExternalID("--external-id", v); err != nil {
+		return "", err
+	}
+	return v, nil
+}
+
+const externalIDDoc = `
+
+external_id (or --external-id, which wins over the file) is optional: the commit
+or release version your app reports in its telemetry, so reports can be matched
+to this build. It is stored per platform within the game and channel, next to
+the generated build_id, which does not change. Use 1-64 ASCII letters, digits,
+'.', '_', '+' or '-', starting with a letter or digit; it is checked exactly as
+given, never trimmed. Quote it in YAML (external_id: "0123abc"). Left out,
+nothing is sent.`
+
 const platformFlagHelp = "\n\nPlatform values:\n  os       " + "windows, macos, linux, android, ios, web" +
 	"\n  arch     x86_64, x86, arm64, arm32, arm, universal, wasm32, wasm" +
 	"\n  channel  1-32 lowercase letters, digits, - or _ (default stable)"
@@ -79,10 +111,11 @@ replace the file's platforms with a single one, for CI matrices.
 
 The file can also set engine_version, media (cover, thumbnail, gallery) and
 symbols. Symbols need exactly one platform. Everything is validated locally
-before anything is sent.` + platformFlagHelp + "\n\n" + authHelp,
+before anything is sent.` + externalIDDoc + platformFlagHelp + "\n\n" + authHelp,
 	Example: `  chauffeur build --asset build.yml
   chauffeur build --asset build.yml --os windows --arch x86_64 --symbols build/symbols
-  chauffeur build --asset build.yml --engine-version 4.3 --json`,
+  chauffeur build --asset build.yml --engine-version 4.3 --json
+  chauffeur build --asset build.yml --os linux --external-id "$GITHUB_SHA"`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		assetFile, _ := cmd.Flags().GetString("asset")
@@ -121,6 +154,9 @@ before anything is sent.` + platformFlagHelp + "\n\n" + authHelp,
 		if a.App, err = appFromCmd(cmd, a.App); err != nil {
 			return err
 		}
+		if a.ExternalID, err = externalIDFromCmd(cmd, a.ExternalID); err != nil {
+			return err
+		}
 		client, err := deployClient(cmd)
 		if err != nil {
 			return err
@@ -146,11 +182,14 @@ Set symbols (or --symbols) to upload Breakpad symbols for the build.
 
 --demo marks an os=web upload as the browser demo, so the store shows a Demo tag and visitors who
 have not bought the game play it. --for-sale/--price-cents, --designations and --embed-supported set the
-same choices the website's build row has. Leave them all out and the choice saved on the website is kept.` + platformFlagHelp + "\n\n" + authHelp,
+same choices the website's build row has. Leave them all out and the choice saved on the website is kept.` + externalIDDoc + `
+An existing build is reused as is, so a different external_id is not sent; a warning
+says so.` + platformFlagHelp + "\n\n" + authHelp,
 	Example: `  chauffeur addfiles --asset addfiles.yml
   chauffeur addfiles --asset addfiles.yml --os linux --arch arm64 --channel beta
   chauffeur addfiles --asset addfiles.yml --symbols build/game.sym --json
-  chauffeur addfiles --asset web.yml --os web --demo`,
+  chauffeur addfiles --asset web.yml --os web --demo
+  chauffeur addfiles --asset addfiles.yml --external-id v1.4.2+build.17`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		assetFile, _ := cmd.Flags().GetString("asset")
@@ -202,6 +241,9 @@ same choices the website's build row has. Leave them all out and the choice save
 			a.EmbedSupported, _ = cmd.Flags().GetBool("embed-supported")
 		}
 		if a.App, err = appFromCmd(cmd, a.App); err != nil {
+			return err
+		}
+		if a.ExternalID, err = externalIDFromCmd(cmd, a.ExternalID); err != nil {
 			return err
 		}
 		client, err := deployClient(cmd)
@@ -427,6 +469,7 @@ func init() {
 	buildCmd.Flags().String("channel", "", channelUsage)
 	buildCmd.Flags().String("engine-version", "", engineUsage)
 	buildCmd.Flags().String("symbols", "", symbolsUsage+" (needs a single platform)")
+	addExternalIDFlag(buildCmd)
 	addAppFlags(buildCmd)
 
 	addfilesCmd.Flags().StringVarP(&assetFile, "asset", "", "", "Path to addfiles.yml (required)")
@@ -444,6 +487,7 @@ func init() {
 	addfilesCmd.Flags().String("designations", "", "Comma-separated store shelves and launch hosts this build is for, such as steam,discord")
 	addfilesCmd.Flags().Bool("embed-supported", false, "Allow this web build to be embedded on other sites")
 	addfilesCmd.Flags().Bool("follow-symlinks", false, "Upload symlink targets listed in the spec. Off by default")
+	addExternalIDFlag(addfilesCmd)
 	addAppFlags(addfilesCmd)
 
 	genbuildCmd.Flags().String("images", "", "Directory of gallery images to add (PNG, JPEG, GIF, WebP)")
