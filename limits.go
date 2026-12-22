@@ -98,7 +98,22 @@ var (
 	channelRe       = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 	engineVersionRe = regexp.MustCompile(`^\d+(\.\d+){0,3}(-[a-z0-9.]+)?$`)
 	uidRe           = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	// externalIDRe is the opaque commit or release version an app reports in
+	// telemetry. ASCII only; Go's $ is end of text, so a trailing newline fails.
+	externalIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`)
 )
+
+const externalIDHelp = "1-64 ASCII letters, digits, '.', '_', '+' or '-', starting with a letter or digit"
+
+// validateExternalID checks an external_id exactly as given: it is not
+// trimmed or case-folded, because the app reports the same bytes in telemetry.
+// Empty means unset.
+func validateExternalID(name, v string) error {
+	if v == "" || externalIDRe.MatchString(v) {
+		return nil
+	}
+	return usageErrorf("%s %q must be %s", name, v, externalIDHelp)
+}
 
 var (
 	osHelp      = strings.Join(allowedOS, ", ")
@@ -210,6 +225,9 @@ func validateBuildFields(a *BuildAsset) error {
 		return usageErrorf("description must be at most %d characters", maxDescriptionLen)
 	case len(a.Changelog) > maxChangelogItems:
 		return usageErrorf("changelog can have at most %d entries", maxChangelogItems)
+	}
+	if err := validateExternalID("external_id", a.ExternalID); err != nil {
+		return err
 	}
 	return validateDemoURL(a.Video)
 }

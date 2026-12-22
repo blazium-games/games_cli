@@ -2,15 +2,32 @@ package main
 
 // buildResult is one created build_id, reported with --json.
 type buildResult struct {
-	BuildID  string `json:"build_id"`
-	AppID    string `json:"app_id,omitempty"`
-	App      string `json:"app,omitempty"`
-	OS       string `json:"os,omitempty"`
-	Arch     string `json:"arch,omitempty"`
-	Channel  string `json:"channel,omitempty"`
-	Symbols  int64  `json:"symbols,omitempty"`
-	FileUID  string `json:"file_uid,omitempty"`
-	Checksum string `json:"checksum,omitempty"`
+	BuildID    string `json:"build_id"`
+	AppID      string `json:"app_id,omitempty"`
+	App        string `json:"app,omitempty"`
+	OS         string `json:"os,omitempty"`
+	Arch       string `json:"arch,omitempty"`
+	Channel    string `json:"channel,omitempty"`
+	ExternalID string `json:"external_id,omitempty"`
+	Symbols    int64  `json:"symbols,omitempty"`
+	FileUID    string `json:"file_uid,omitempty"`
+	Checksum   string `json:"checksum,omitempty"`
+}
+
+// addExternalID sets external_id on a build request only when one was given,
+// so builds without one send exactly what they did before.
+func addExternalID(req map[string]any, id string) {
+	if id != "" {
+		req["external_id"] = id
+	}
+}
+
+// resultExternalID is the external_id the service echoed, or the one sent.
+func resultExternalID(data map[string]any, sent string) string {
+	if v, _ := data["external_id"].(string); v != "" {
+		return v
+	}
+	return sent
 }
 
 // ProcessBuild handles the build spec workflow
@@ -60,6 +77,7 @@ func ProcessBuild(client *Client, config *ParsedConfig) error {
 		if asset.EngineVersion != "" {
 			buildReq["engine_version"] = asset.EngineVersion
 		}
+		addExternalID(buildReq, asset.ExternalID)
 		asset.App.addTo(buildReq)
 		if asset.Video != "" {
 			buildReq["demo_url"] = asset.Video
@@ -90,7 +108,8 @@ func ProcessBuild(client *Client, config *ParsedConfig) error {
 			}
 		}
 		appID, _ := resp.Data["app_id"].(string)
-		results = append(results, buildResult{BuildID: buildUID, AppID: appID, App: asset.App.id(), OS: p.OS, Arch: p.Arch, Channel: p.Channel})
+		results = append(results, buildResult{BuildID: buildUID, AppID: appID, App: asset.App.id(), OS: p.OS, Arch: p.Arch, Channel: p.Channel,
+			ExternalID: resultExternalID(resp.Data, asset.ExternalID)})
 	}
 
 	if asset.Symbols != "" {

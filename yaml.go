@@ -158,6 +158,7 @@ type BuildAsset struct {
 	Description   string         `yaml:"description"`
 	Version       string         `yaml:"version"`
 	EngineVersion string         `yaml:"engine_version,omitempty"`
+	ExternalID    string         `yaml:"external_id,omitempty"`
 	WebEngine     string         `yaml:"web_engine,omitempty"`
 	WebVersion    string         `yaml:"web_version,omitempty"`
 	WebVariant    string         `yaml:"web_variant,omitempty"`
@@ -186,6 +187,7 @@ type FilesAsset struct {
 	AssetType     string      `yaml:"asset_type,omitempty"`
 	Version       string      `yaml:"version"`
 	EngineVersion string      `yaml:"engine_version,omitempty"`
+	ExternalID    string      `yaml:"external_id,omitempty"`
 	WebEngine     string      `yaml:"web_engine,omitempty"`
 	WebVersion    string      `yaml:"web_version,omitempty"`
 	WebVariant    string      `yaml:"web_variant,omitempty"`
@@ -231,6 +233,9 @@ func (p *BuildV1Parser) ParseAsset(asset interface{}) (*ParsedConfig, error) {
 		Spec:    "build",
 	}
 
+	if err := requireStringExternalID(asset); err != nil {
+		return nil, err
+	}
 	var buildAsset BuildAsset
 	assetData, err := yaml.Marshal(asset)
 	if err != nil {
@@ -272,6 +277,9 @@ func (p *AddFilesV1Parser) ParseAsset(asset interface{}) (*ParsedConfig, error) 
 		Spec:    "addfiles",
 	}
 
+	if err := requireStringExternalID(asset); err != nil {
+		return nil, err
+	}
 	var filesAsset FilesAsset
 	assetData, err := yaml.Marshal(asset)
 	if err != nil {
@@ -307,6 +315,24 @@ func (p *AddFilesV1Parser) ParseAsset(asset interface{}) (*ParsedConfig, error) 
 
 	parsed.FilesAsset = &filesAsset
 	return parsed, nil
+}
+
+// requireStringExternalID rejects an unquoted asset.external_id that YAML read
+// as a number or bool. The asset is re-encoded before it is typed, so a short
+// commit like 0123456 or 1e10 would otherwise be sent as a different number.
+func requireStringExternalID(asset interface{}) error {
+	m, ok := asset.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	v, present := m["external_id"]
+	if !present || v == nil {
+		return nil
+	}
+	if _, ok := v.(string); !ok {
+		return usageErrorf("asset.external_id must be a quoted string, like external_id: \"%v\"", v)
+	}
+	return nil
 }
 
 // validateBuildAsset normalizes and checks everything in a build spec that
@@ -372,6 +398,9 @@ func validateFilesAsset(a *FilesAsset) error {
 		return err
 	}
 	a.EngineVersion = ev
+	if err := validateExternalID("external_id", a.ExternalID); err != nil {
+		return err
+	}
 	spec, err := validatePlatform(a.OS, a.Arch, a.Channel)
 	if err != nil {
 		return err

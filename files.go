@@ -92,6 +92,12 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 
 	result := buildResult{BuildID: buildID, AppID: appID, App: asset.App.id(), OS: platform.OS, Arch: platform.Arch,
 		Channel: platform.Channel, FileUID: fileUID, Checksum: checksum}
+	// A reused build keeps its own external_id; only a new one carries the value given here.
+	if created {
+		result.ExternalID = resultExternalID(buildData, asset.ExternalID)
+	} else {
+		result.ExternalID = resultExternalID(buildData, "")
+	}
 	if asset.Symbols != "" {
 		sym, err := uploadSymbols(client, buildID, asset.Symbols)
 		if err != nil {
@@ -139,6 +145,9 @@ func platformBuild(client *Client, asset *FilesAsset, p PlatformSpec) (map[strin
 		if ev, _ := existing["engine_version"].(string); asset.EngineVersion != "" && ev != asset.EngineVersion {
 			logf("Warning: engine_version %s differs from the registered build's %q; set it in build.yml and run chauffeur build to change it.\n", asset.EngineVersion, ev)
 		}
+		if ext, _ := existing["external_id"].(string); asset.ExternalID != "" && ext != asset.ExternalID {
+			logf("Warning: external_id %s differs from the registered build's %q and was not sent; set it in build.yml (or chauffeur build --external-id) to change it.\n", asset.ExternalID, ext)
+		}
 		return existing, nil
 	}
 	title := asset.Version + " " + p.OS + "/" + p.Arch
@@ -155,6 +164,7 @@ func platformBuild(client *Client, asset *FilesAsset, p PlatformSpec) (map[strin
 	if asset.EngineVersion != "" {
 		buildReq["engine_version"] = asset.EngineVersion
 	}
+	addExternalID(buildReq, asset.ExternalID)
 	asset.App.addTo(buildReq)
 	logln("Creating platform build...")
 	resp, err := client.PostJSON("/tool/upload/build", buildReq)
