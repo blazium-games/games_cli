@@ -450,7 +450,7 @@ func init() {
 	pf.Bool("secret-stdin", false, "Read the deploy key secret from the first line of stdin")
 	pf.StringVarP(&apiURL, "url", "", defaultAPIURL, "API base URL (overrides BLAZIUM_API_URL)")
 	pf.String("upload", defaultUploadURL, "Upload service base URL (overrides BLAZIUM_UPLOAD_URL)")
-	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). Sent as X-Game-UID. For login and logout, the project's uid or vanity; build and addfiles use the login saved for this exact value when no other credentials are set.")
+	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). Sent as X-Game-UID. For login and logout, the project's uid or vanity; build, addfiles and submit use the login saved for this exact value when no other credentials are set.")
 	pf.BoolVar(&jsonOutput, "json", false, "Print the result as one JSON object on stdout; progress goes to stderr")
 
 	viper.BindPFlag("access", pf.Lookup("access"))
@@ -521,7 +521,7 @@ func init() {
 	blogCmd.AddCommand(blogShowCmd)
 	rootCmd.AddCommand(buildCmd, addfilesCmd, symbolsCmd, mediaCmd, infoCmd, buildsCmd,
 		genbuildCmd, addchangelogCmd, setfilesCmd, gendocsCmd, lobbyCmd, sapiCmd, progressCmd, itemsCmd, mintKeyCmd, blogCmd, hostsCmd, saasCmd,
-		loginCmd, logoutCmd)
+		loginCmd, logoutCmd, submitCmd)
 }
 
 // initConfig reads in environment variables and config file if set

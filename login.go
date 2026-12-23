@@ -30,8 +30,8 @@ import (
 
 // Personal upload login (#500): chauffeur login --game <uid or vanity> runs a
 // device-code approval in the browser and saves the resulting key for that
-// exact --game in the user's config directory. Only chauffeur build and
-// chauffeur addfiles read it, only for an explicit --game with no other
+// exact --game in the user's config directory. Only chauffeur build,
+// chauffeur addfiles and chauffeur submit read it, only for an explicit --game with no other
 // credentials, and only toward the default production services.
 
 const (
@@ -86,7 +86,7 @@ type loginProtector struct {
 
 const savedLoginHelp = `Personal upload login: chauffeur login --game <uid or vanity> approves this
 computer in the browser and saves a key scoped to that project's dev and beta
-channels. build and addfiles use it only when you pass that exact --game, set no
+channels. build, addfiles and submit use it only when you pass that exact --game, set no
 other credentials (--access, --secret, --secret-stdin, BLAZIUM_ACCESS_TOKEN,
 BLAZIUM_SECRET_KEY, BLAZIUM_BEARER_TOKEN) and keep the default service URLs.
 chauffeur logout --game <id> erases it.`
@@ -111,7 +111,7 @@ The key is saved for the exact --game you typed, in your user config directory
 with DPAPI for your user. Elsewhere it is a 0600 file in a 0700 folder. It is
 never printed.
 
-chauffeur build and chauffeur addfiles use it only when you pass that same
+chauffeur build, chauffeur addfiles and chauffeur submit use it only when you pass that same
 --game, set no other credentials (--access, --secret, --secret-stdin,
 BLAZIUM_ACCESS_TOKEN, BLAZIUM_SECRET_KEY, BLAZIUM_BEARER_TOKEN) and keep the
 default service URLs. It is never sent to --url, --upload, BLAZIUM_API_URL or
@@ -181,7 +181,7 @@ func runLoginCmd(cmd *cobra.Command, args []string) error {
 		})
 	}
 	logf("\nUpload login saved for %s (game %s), valid until %s.\n", res.Game, res.GameID, res.ExpiresAt)
-	logf("chauffeur build and chauffeur addfiles use it when you pass --game %s and no other credentials.\n", res.Game)
+	logf("chauffeur build, chauffeur addfiles and chauffeur submit use it when you pass --game %s and no other credentials.\n", res.Game)
 	logf("Remove it with: chauffeur logout --game %s\n", res.Game)
 	return nil
 }
@@ -284,7 +284,7 @@ func loginOtherCredentials(cmd *cobra.Command) bool {
 	return viper.GetString("access") != "" || viper.GetString("secret") != "" || viper.GetString("bearer") != ""
 }
 
-// uploadClient is deployClient for chauffeur build and chauffeur addfiles. It
+// uploadClient is deployClient for build, addfiles and submit. It
 // uses the login saved by chauffeur login only for an explicit, valid --game
 // with no other credentials and the default service URLs; in every other case
 // deployClient decides, exactly as before.
