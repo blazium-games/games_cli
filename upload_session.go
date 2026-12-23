@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math/rand/v2"
@@ -24,12 +25,17 @@ var backoff = func(n int) time.Duration {
 	return d
 }
 
+// The uploader scopes this pair to the key's project and the upload's app,
+// OS, architecture and channel. The live tuple is unique (database script 120).
+type testBuildTarget struct{ Version, Kind string }
+
 // buildFileUpload is one build zip bound for games_upload.
 type buildFileUpload struct {
 	Path       string
 	Size       int64
 	Checksum   string
 	BuildID    string
+	Existing   *testBuildTarget
 	Platform   PlatformSpec
 	App        string
 	WebEngine  string
@@ -73,13 +79,14 @@ func (o fileOffer) fields() []formField {
 }
 
 func (u buildFileUpload) fields() []formField {
-	out := []formField{
-		{"build_id", u.BuildID},
-		{"os", u.Platform.OS},
-		{"arch", u.Platform.Arch},
-		{"channel", u.Platform.Channel},
-		{"checksum", u.Checksum},
+	out := make([]formField, 0, 8)
+	if target := u.Existing; target != nil {
+		title := target.Version + " " + u.Platform.OS + "/" + u.Platform.Arch
+		out = append(out, formField{"build", title}, formField{"build_type", target.Kind}, formField{"version", target.Version})
+	} else {
+		out = append(out, formField{"build_id", u.BuildID})
 	}
+	out = append(out, formField{"os", u.Platform.OS}, formField{"arch", u.Platform.Arch}, formField{"channel", u.Platform.Channel}, formField{"checksum", u.Checksum})
 	if u.App != "" {
 		out = append(out, formField{"app", u.App})
 	}
@@ -99,13 +106,22 @@ func (u buildFileUpload) fields() []formField {
 // uploadBuildFile sends one zip: a single streamed request up to 64 MB,
 // otherwise a chunked session. It returns the completed upload's data.
 func uploadBuildFile(c *Client, u buildFileUpload) (map[string]any, error) {
+	if u.Existing != nil && u.BuildID != "" {
+		return nil, usageErrorf("choose one upload target")
+	}
 	if u.Size <= 0 || u.Size > maxBuildFileBytes {
 		return nil, usageErrorf("%s is %s; build files must be between 1 byte and 5 GB", u.Path, sizeText(u.Size))
 	}
 	var data map[string]any
 	var err error
 	if u.Size <= singleShotMaxBytes {
-		headers := map[string]string{"Idempotency-Key": idempotencyKey(u.Checksum, u.BuildID)}
+		key := idempotencyKey(u.Checksum, u.BuildID)
+		if target := u.Existing; target != nil {
+			// The build UID is resolved server-side. Scope retries to the full target.
+			identity := fmt.Sprintf("%q", []string{u.Checksum, u.App, target.Version, target.Kind, u.Platform.OS, u.Platform.Arch, u.Platform.Channel})
+			key = fmt.Sprintf("%x", sha256.Sum256([]byte(identity)))
+		}
+		headers := map[string]string{"Idempotency-Key": key}
 		data, err = waitForScanQueue(func() (map[string]any, error) {
 			return withRetry("upload", func() (map[string]any, error) {
 				resp, _, err := c.PostMultipart(c.filesURL("/tool/upload/files"), u.fields(),

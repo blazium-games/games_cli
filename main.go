@@ -197,7 +197,12 @@ Set os, arch and channel in the file or pass --os, --arch and --channel.
 Flags take precedence. Omit channel from a shared file to require each person
 to choose a channel explicitly, for example --channel dev or --channel beta.
 
-If a build with the same version, type, OS, arch and channel already exists
+With a personal upload key, pass --existing-test-build. The project owner must
+first create a native dev or beta build matching the app, version, type, OS,
+architecture and channel. This option only uploads files to that target.
+It never lists, creates, changes or deletes builds. Omit symbols and store settings.
+
+With a project deploy key, if a build with the same version, type, OS, arch and channel already exists
 (for example from chauffeur build), the files are added to it and its title,
 description and changelog are kept. Otherwise a new build is created.
 
@@ -210,6 +215,7 @@ An existing build is reused as is, so a different external_id is not sent; a war
 says so.` + platformFlagHelp + "\n\n" + authHelp,
 	Example: `  chauffeur addfiles --asset addfiles.yml
   chauffeur addfiles --asset addfiles.yml --os linux --arch arm64 --channel beta
+  chauffeur addfiles --asset addfiles.yml --existing-test-build --channel dev
   chauffeur addfiles --asset addfiles.yml --symbols build/game.sym --json
   chauffeur addfiles --asset web.yml --os web --demo
   chauffeur addfiles --asset addfiles.yml --external-id v1.4.2+build.17`,
@@ -261,7 +267,11 @@ says so.` + platformFlagHelp + "\n\n" + authHelp,
 			return err
 		}
 		follow, _ := cmd.Flags().GetBool("follow-symlinks")
-		return ProcessFiles(client, config, follow)
+		existing, _ := cmd.Flags().GetBool("existing-test-build")
+		if existing && (strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN")) != "" || viper.GetString("game_uid") != "") {
+			return usageErrorf("--existing-test-build uses a personal key bound to one project. Omit bearer credentials and --game or BLAZIUM_GAME_UID")
+		}
+		return processFiles(client, config, follow, existing)
 	},
 }
 
@@ -496,6 +506,7 @@ func init() {
 	addfilesCmd.Flags().Int64("price-cents", 0, "Price of this build in cents")
 	addfilesCmd.Flags().String("designations", "", "Comma-separated store shelves and launch hosts this build is for, such as steam,discord")
 	addfilesCmd.Flags().Bool("embed-supported", false, "Allow this web build to be embedded on other sites")
+	addfilesCmd.Flags().Bool("existing-test-build", false, "Upload with a personal key to a native dev or beta build the owner already created")
 	addfilesCmd.Flags().Bool("follow-symlinks", false, "Upload symlink targets listed in the spec. Off by default")
 	addExternalIDFlag(addfilesCmd)
 	addAppFlags(addfilesCmd)

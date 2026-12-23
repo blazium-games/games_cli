@@ -1,13 +1,19 @@
 package main
 
 import (
+	"errors"
 	"net/url"
 	"os"
+	"strings"
 )
 
 // ProcessFiles handles the addfiles spec workflow: create a platform build,
 // zip and upload its files, then upload symbols if the spec names them.
 func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) error {
+	return processFiles(client, config, followSymlinks, false)
+}
+
+func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing bool) error {
 	if config.FilesAsset == nil {
 		return usageErrorf("files asset is missing")
 	}
@@ -16,6 +22,26 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 		return err
 	}
 	platform := PlatformSpec{OS: asset.OS, Arch: asset.Arch, Channel: asset.Channel}
+	// This prefix selects the workflow only. The uploader authorizes the actual key.
+	personal := strings.HasPrefix(client.accessToken, "upl_")
+	if personal && !existing {
+		return usageErrorf("personal keys require --existing-test-build and an existing dev or beta build created by the project owner")
+	}
+	if existing {
+		if !personal || client.bearerToken != "" {
+			return usageErrorf("--existing-test-build requires a personal upload key")
+		}
+		if asset.Channel != "dev" && asset.Channel != "beta" {
+			return usageErrorf("--existing-test-build requires the dev or beta channel")
+		}
+		if asset.OS == "web" || asset.WebEngine != "" || asset.WebVersion != "" || asset.WebVariant != "" ||
+			asset.Symbols != "" || asset.ExternalID != "" || asset.EngineVersion != "" || (asset.App != nil && asset.App.Name != "") || offerFrom(asset) != nil {
+			return usageErrorf("--existing-test-build accepts native files only. Omit symbols, store settings and build metadata")
+		}
+		if asset.Type == "" || asset.Version == "" || strings.TrimSpace(asset.Type) != asset.Type || strings.TrimSpace(asset.Version) != asset.Version {
+			return usageErrorf("--existing-test-build requires an exact type and version without surrounding spaces")
+		}
+	}
 
 	filePaths := make([]string, 0, len(asset.Files))
 	for _, fileEntry := range asset.Files {
@@ -63,6 +89,12 @@ func ProcessFiles(client *Client, config *ParsedConfig, followSymlinks bool) err
 		return err
 	}
 	logf("Checksum: %s (%s)\n", checksum, sizeText(st.Size()))
+
+	if existing {
+		return uploadExistingTestBuild(client, asset, buildFileUpload{
+			Path: tempZip, Size: st.Size(), Checksum: checksum, Platform: platform, App: asset.App.id(),
+		})
+	}
 
 	created := findBuild(client, asset.Type, asset.Version, asset.App.id(), platform) == nil
 	buildData, err := platformBuild(client, asset, platform)
@@ -195,6 +227,32 @@ func findBuild(client *Client, typ, version, app string, p PlatformSpec) map[str
 		if b["version"] == version && b["build_type"] == typ && b["os"] == p.OS && b["arch"] == p.Arch && b["channel"] == p.Channel && buildApp == app {
 			return b
 		}
+	}
+	return nil
+}
+
+// Use the uploader's existing target lookup directly. No project-wide build
+// lookup, registration, metadata update or delete is allowed on this path.
+func uploadExistingTestBuild(c *Client, a *FilesAsset, upload buildFileUpload) error {
+	upload.Existing = &testBuildTarget{Version: a.Version, Kind: a.Type}
+	logf("Uploading to the existing %s build for %s/%s (%s).\n", a.Version, a.OS, a.Arch, a.Channel)
+	data, err := uploadBuildFile(c, upload)
+	if err != nil {
+		var api *apiError
+		if errors.As(err, &api) && api.Code == 4039 {
+			return &apiError{Status: api.Status, Code: api.Code, Message: "No matching test build. Check the version, type, app, OS, architecture and channel. Ask the project owner to create that build first."}
+		}
+		return err
+	}
+	id := responseBuildID(data)
+	file, _ := data["file_uid"].(string)
+	if id == "" || file == "" {
+		return &apiError{Status: 502, Message: "The uploader did not confirm both the existing build and the file. Check the project before retrying."}
+	}
+	logf("Upload completed. Build %s, file %s.\n", id, file)
+	if jsonOutput {
+		result := buildResult{BuildID: id, App: upload.App, OS: a.OS, Arch: a.Arch, Channel: a.Channel, FileUID: file, Checksum: upload.Checksum}
+		return emit(map[string]any{"ok": true, "builds": []buildResult{result}})
 	}
 	return nil
 }
