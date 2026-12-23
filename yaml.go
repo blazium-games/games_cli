@@ -297,8 +297,8 @@ func (p *AddFilesV1Parser) ParseAsset(asset interface{}) (*ParsedConfig, error) 
 	if filesAsset.Version == "" {
 		return nil, usageErrorf("missing required field: asset.version")
 	}
-	if filesAsset.Channel == "" {
-		return nil, usageErrorf("missing required field: asset.channel")
+	if strings.TrimSpace(filesAsset.Channel) == "" {
+		return nil, usageErrorf("missing required field: asset.channel (or pass --channel)")
 	}
 	if filesAsset.OS == "" {
 		return nil, usageErrorf("missing required field: asset.os")
@@ -430,6 +430,10 @@ func validateOffer(a *FilesAsset) error {
 
 // ParseYAML parses the YAML file and returns a ParsedConfig
 func ParseYAML(filename string) (*ParsedConfig, error) {
+	return parseYAML(filename, nil)
+}
+
+func parseYAML(filename string, addFilesPlatform map[string]string) (*ParsedConfig, error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		return nil, usageErrorf("failed to read %s: %v", filename, err)
@@ -449,6 +453,13 @@ func ParseYAML(filename string) (*ParsedConfig, error) {
 	parser, err := GetParser(config.Spec, config.Version)
 	if err != nil {
 		return nil, err
+	}
+
+	// Validate the effective target once, after applying explicit addfiles flags.
+	if asset, ok := config.Asset.(map[string]any); ok && config.Spec == "addfiles" {
+		for name, value := range addFilesPlatform {
+			asset[name] = value
+		}
 	}
 
 	// Parse the asset using the version-specific parser

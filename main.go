@@ -165,6 +165,25 @@ before anything is sent.` + externalIDDoc + platformFlagHelp + "\n\n" + authHelp
 	},
 }
 
+func addFilesConfig(cmd *cobra.Command) (*ParsedConfig, error) {
+	flags := cmd.Flags()
+	filename, _ := flags.GetString("asset")
+	platform := make(map[string]string)
+	for _, name := range []string{"os", "arch", "channel"} {
+		if flags.Changed(name) {
+			platform[name], _ = flags.GetString(name)
+		}
+	}
+	config, err := parseYAML(filename, platform)
+	if err != nil {
+		return nil, err
+	}
+	if config.Spec != "addfiles" {
+		return nil, usageErrorf("%s has spec %q; chauffeur addfiles needs spec: addfiles", filename, config.Spec)
+	}
+	return config, nil
+}
+
 var addfilesCmd = &cobra.Command{
 	Use:   "addfiles --asset addfiles.yml",
 	Short: "Create a platform build and upload its files from an addfiles.yml",
@@ -173,6 +192,10 @@ files are zipped, checksummed and uploaded: in one streamed request up to
 64 MB, otherwise in 16 MB chunks that resume after a dropped connection and
 retry rate limits and server errors with backoff. Build files can be up to
 5 GB.
+
+Set os, arch and channel in the file or pass --os, --arch and --channel.
+Flags take precedence. Omit channel from a shared file to require each person
+to choose a channel explicitly, for example --channel dev or --channel beta.
 
 If a build with the same version, type, OS, arch and channel already exists
 (for example from chauffeur build), the files are added to it and its title,
@@ -192,24 +215,11 @@ says so.` + platformFlagHelp + "\n\n" + authHelp,
   chauffeur addfiles --asset addfiles.yml --external-id v1.4.2+build.17`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		assetFile, _ := cmd.Flags().GetString("asset")
-		config, err := ParseYAML(assetFile)
+		config, err := addFilesConfig(cmd)
 		if err != nil {
 			return err
 		}
-		if config.Spec != "addfiles" {
-			return usageErrorf("%s has spec %q; chauffeur addfiles needs spec: addfiles", assetFile, config.Spec)
-		}
 		a := config.FilesAsset
-		if v, _ := cmd.Flags().GetString("os"); v != "" {
-			a.OS = v
-		}
-		if v, _ := cmd.Flags().GetString("arch"); v != "" {
-			a.Arch = v
-		}
-		if v, _ := cmd.Flags().GetString("channel"); v != "" {
-			a.Channel = v
-		}
 		if v, _ := cmd.Flags().GetString("engine-version"); v != "" {
 			a.EngineVersion = v
 		}
