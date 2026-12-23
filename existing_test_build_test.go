@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -122,5 +123,75 @@ func TestExistingTestBuildRestrictions(t *testing.T) {
 	}
 	if addfilesCmd.Flags().Lookup("existing-test-build") == nil || !strings.Contains(addfilesCmd.Long, "project owner must") || !strings.Contains(addfilesCmd.Example, "--existing-test-build") {
 		t.Fatal("missing instructions for existing test builds")
+	}
+}
+
+func TestExistingTestBuildReopenedSession(t *testing.T) {
+	shrinkUploads(t, 1<<10, 64<<10)
+	const size = 300_000
+	path, sum := randomFile(t, size)
+	fu := &fakeUploader{expireAt: 128 << 10}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/tool/upload/sessions" {
+			if err := r.ParseForm(); err != nil {
+				t.Error(err)
+				http.Error(w, "bad session", 400)
+				return
+			}
+			for k, v := range map[string]string{"version": "1.0", "build_type": "game", "app": "native", "os": "windows", "arch": "x86_64", "channel": "beta", "checksum": sum} {
+				if r.PostForm.Get(k) != v {
+					t.Errorf("lost %s on upload session", k)
+				}
+			}
+			if r.PostForm.Has("build_id") {
+				t.Error("cannot combine build selectors")
+			}
+		}
+		fu.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	data, err := uploadBuildFile(testClient(srv.URL), buildFileUpload{
+		Path: path, Size: size, Checksum: sum, App: "native", Existing: &testBuildTarget{Kind: "game", Version: "1.0"},
+		Platform: PlatformSpec{OS: "windows", Arch: "x86_64", Channel: "beta"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fu.mu.Lock()
+	defer fu.mu.Unlock()
+	if fu.sessions != 2 || !bytes.Equal(raw, fu.data) || data["file_uid"] != "file-2" {
+		t.Fatal("reopening the session did not finish the same upload")
+	}
+}
+
+func TestExistingTestBuildRetryScope(t *testing.T) {
+	shrinkUploads(t, 1<<20, 64<<10)
+	path, sum := randomFile(t, 100)
+	keys := make(chan string, 3)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/tool/upload/files" {
+			http.NotFound(w, r)
+			return
+		}
+		keys <- r.Header.Get("Idempotency-Key")
+		writeEnvelope(w, 201, map[string]any{"file_uid": "accepted", "build_id": "b1", "status": "clean"}, 0, "", nil)
+	}))
+	defer srv.Close()
+	client := testClient(srv.URL)
+	var got []string
+	for _, channel := range []string{"dev", "dev", "beta"} {
+		_, err := uploadBuildFile(client, buildFileUpload{Path: path, Size: 100, Checksum: sum,
+			Existing: &testBuildTarget{Kind: "game", Version: "1.0"}, Platform: PlatformSpec{OS: "windows", Arch: "x86_64", Channel: channel}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, <-keys)
+	}
+	if got[0] == "" || got[0] != got[1] || got[0] == got[2] {
+		t.Fatal("retry identity must be stable and scoped to the target")
 	}
 }
