@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -251,6 +252,59 @@ func waitForScanQueue(upload func() (map[string]any, error)) (map[string]any, er
 	}
 }
 
+// Sessions share a limit across projects owned by the same account. Wait for
+// admission before sending file bytes, separately from a full scanner queue.
+func uploadSlotsFull(err error) bool {
+	var ae *apiError
+	return errors.As(err, &ae) && ae.Status == http.StatusTooManyRequests && ae.Code == 4291
+}
+
+// Use a long enough floor to avoid consuming the hourly attempts on a busy
+// project. Spread clients out when an entire class starts together.
+func uploadSlotDelay(value string, now time.Time) time.Duration {
+	const minimum = 90 * time.Second
+	wait := minimum
+	if seconds, err := strconv.ParseUint(strings.TrimSpace(value), 10, 32); err == nil {
+		wait = max(wait, time.Duration(seconds)*time.Second)
+	} else if date, err := http.ParseTime(value); err == nil {
+		wait = max(wait, date.Sub(now))
+	}
+	return wait + rand.N(15*time.Second)
+}
+
+var nextSlotDelay = uploadSlotDelay
+
+func requestUploadSlot(c *Client, form url.Values) (map[string]any, error) {
+	var deadline time.Time
+	for {
+		var headers http.Header
+		data, err := withRetry("opening the upload session", func() (map[string]any, error) {
+			resp, h, err := c.PostForm(c.filesURL("/tool/upload/sessions"), form)
+			headers = h
+			if err != nil {
+				return nil, err
+			}
+			return resp.Data, nil
+		})
+		if !uploadSlotsFull(err) {
+			return data, err
+		}
+		now := time.Now()
+		delay := nextSlotDelay(headers.Get("Retry-After"), now)
+		first := deadline.IsZero()
+		if first {
+			deadline = now.Add(scanQueueWait)
+		}
+		if now.Add(delay).After(deadline) {
+			return nil, err
+		}
+		if first {
+			logf("  This account has no free upload slots. Waiting up to %.0f minutes for another upload to finish. Press Ctrl+C to cancel.\n", scanQueueWait.Minutes())
+		}
+		time.Sleep(delay)
+	}
+}
+
 // withRetry retries network errors, rate limits and server errors with backoff.
 func withRetry(what string, call func() (map[string]any, error)) (map[string]any, error) {
 	var lastErr error
@@ -260,7 +314,7 @@ func withRetry(what string, call func() (map[string]any, error)) (map[string]any
 			return data, nil
 		}
 		lastErr = err
-		if !shouldRetry(err) || scanQueueBusy(err) || attempt == maxChunkTries {
+		if !shouldRetry(err) || scanQueueBusy(err) || uploadSlotsFull(err) || attempt == maxChunkTries {
 			break
 		}
 		wait := backoff(attempt)
@@ -287,13 +341,7 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 	form.Set("filename", filepath.Base(u.Path))
 	form.Set("total_size", strconv.FormatInt(u.Size, 10))
 	open := func() (string, int64, error) {
-		opened, err := withRetry("opening the upload session", func() (map[string]any, error) {
-			resp, _, err := c.PostForm(c.filesURL("/tool/upload/sessions"), form)
-			if err != nil {
-				return nil, err
-			}
-			return resp.Data, nil
-		})
+		opened, err := requestUploadSlot(c, form)
 		if err != nil {
 			return "", 0, err
 		}
