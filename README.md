@@ -143,6 +143,22 @@ Skills that use this tool:
 - `blazium-games-store-page` edits the listing
 - `blazium-games-keys` rotates the deploy key
 
+## Client connections
+
+<!-- generated from games_docs/connectors.json -->
+[Blazium Games connectors](https://docs.blazium.games/docs/connectors) use separate developer and player endpoints. Select the permissions you need when signing in. Keep keys out of configuration files.
+
+| Hosted MCP | Client setup |
+| --- | --- |
+| OAuth documented | [Claude Code](https://docs.blazium.games/docs/connectors#claude), [Claude, Desktop and Cowork](https://docs.blazium.games/docs/connectors#claude-app), [ChatGPT](https://docs.blazium.games/docs/connectors#chatgpt), [Codex CLI](https://docs.blazium.games/docs/connectors#codex), [Cursor](https://docs.blazium.games/docs/connectors#cursor), [VS Code with Copilot](https://docs.blazium.games/docs/connectors#vscode), [GitHub Copilot CLI](https://docs.blazium.games/docs/connectors#copilot), [Grok Build](https://docs.blazium.games/docs/connectors#grok), [Grok chat](https://docs.blazium.games/docs/connectors#grok-chat), [Antigravity](https://docs.blazium.games/docs/connectors#antigravity), [OpenCode V2](https://docs.blazium.games/docs/connectors#opencode), [OpenCode V1](https://docs.blazium.games/docs/connectors#opencode-v1), [Devin Desktop and CLI](https://docs.blazium.games/docs/connectors#devin), [Goose](https://docs.blazium.games/docs/connectors#goose), [Cline CLI](https://docs.blazium.games/docs/connectors#cline), [Kiro](https://docs.blazium.games/docs/connectors#kiro), [Hermes Agent](https://docs.blazium.games/docs/connectors#hermes), [Gemini CLI](https://docs.blazium.games/docs/connectors#gemini), [Zed](https://docs.blazium.games/docs/connectors#zed), [Amp](https://docs.blazium.games/docs/connectors#amp) |
+| Check version or workspace | [Devin Cloud](https://docs.blazium.games/docs/connectors#devin-cloud), [OpenClaw](https://docs.blazium.games/docs/connectors#openclaw), [Roo Code](https://docs.blazium.games/docs/connectors#roo) |
+| Key only | [Copilot cloud agent and code review](https://docs.blazium.games/docs/connectors#copilot-cloud) |
+| Unverified | [Muse](https://docs.blazium.games/docs/connectors#muse) |
+| No native MCP | [Aider](https://docs.blazium.games/docs/connectors#aider) |
+
+To inspect a scene in a local project, use the [editor connector](https://blazium.app/connectors).
+<!-- end generated connectors -->
+
 ## Platform
 
 - Docs: [docs.blazium.games](https://docs.blazium.games) and the map [llms.txt](https://docs.blazium.games/llms.txt)
