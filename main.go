@@ -41,6 +41,8 @@ page images. The website and MCP can view and delete these, but not upload.
 
 ` + authHelp + `
 
+` + savedLoginHelp + `
+
 Exit codes: 0 success, 1 usage or validation error, 2 API error, 3 network
 error (uploads retry first). With --json, the result (or error) is one JSON
 object on stdout and progress goes to stderr.
@@ -111,7 +113,7 @@ replace the file's platforms with a single one, for CI matrices.
 
 The file can also set engine_version, media (cover, thumbnail, gallery) and
 symbols. Symbols need exactly one platform. Everything is validated locally
-before anything is sent.` + externalIDDoc + platformFlagHelp + "\n\n" + authHelp,
+before anything is sent.` + externalIDDoc + platformFlagHelp + "\n\n" + authHelp + "\n\n" + savedLoginHelp,
 	Example: `  chauffeur build --asset build.yml
   chauffeur build --asset build.yml --os windows --arch x86_64 --symbols build/symbols
   chauffeur build --asset build.yml --engine-version 4.3 --json
@@ -157,7 +159,7 @@ before anything is sent.` + externalIDDoc + platformFlagHelp + "\n\n" + authHelp
 		if a.ExternalID, err = externalIDFromCmd(cmd, a.ExternalID); err != nil {
 			return err
 		}
-		client, err := deployClient(cmd)
+		client, err := uploadClient(cmd)
 		if err != nil {
 			return err
 		}
@@ -184,7 +186,7 @@ Set symbols (or --symbols) to upload Breakpad symbols for the build.
 have not bought the game play it. --for-sale/--price-cents, --designations and --embed-supported set the
 same choices the website's build row has. Leave them all out and the choice saved on the website is kept.` + externalIDDoc + `
 An existing build is reused as is, so a different external_id is not sent; a warning
-says so.` + platformFlagHelp + "\n\n" + authHelp,
+says so.` + platformFlagHelp + "\n\n" + authHelp + "\n\n" + savedLoginHelp,
 	Example: `  chauffeur addfiles --asset addfiles.yml
   chauffeur addfiles --asset addfiles.yml --os linux --arch arm64 --channel beta
   chauffeur addfiles --asset addfiles.yml --symbols build/game.sym --json
@@ -246,7 +248,7 @@ says so.` + platformFlagHelp + "\n\n" + authHelp,
 		if a.ExternalID, err = externalIDFromCmd(cmd, a.ExternalID); err != nil {
 			return err
 		}
-		client, err := deployClient(cmd)
+		client, err := uploadClient(cmd)
 		if err != nil {
 			return err
 		}
@@ -448,7 +450,7 @@ func init() {
 	pf.Bool("secret-stdin", false, "Read the deploy key secret from the first line of stdin")
 	pf.StringVarP(&apiURL, "url", "", defaultAPIURL, "API base URL (overrides BLAZIUM_API_URL)")
 	pf.String("upload", defaultUploadURL, "Upload service base URL (overrides BLAZIUM_UPLOAD_URL)")
-	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). Sent as X-Game-UID.")
+	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). Sent as X-Game-UID. For login and logout, the project's uid or vanity; build and addfiles use the login saved for this exact value when no other credentials are set.")
 	pf.BoolVar(&jsonOutput, "json", false, "Print the result as one JSON object on stdout; progress goes to stderr")
 
 	viper.BindPFlag("access", pf.Lookup("access"))
@@ -518,7 +520,8 @@ func init() {
 	lobbyCmd.AddCommand(lobbyPublishCmd, lobbyListCmd, lobbyStatusCmd, lobbySetCmd)
 	blogCmd.AddCommand(blogShowCmd)
 	rootCmd.AddCommand(buildCmd, addfilesCmd, symbolsCmd, mediaCmd, infoCmd, buildsCmd,
-		genbuildCmd, addchangelogCmd, setfilesCmd, gendocsCmd, lobbyCmd, sapiCmd, progressCmd, itemsCmd, mintKeyCmd, blogCmd, hostsCmd, saasCmd)
+		genbuildCmd, addchangelogCmd, setfilesCmd, gendocsCmd, lobbyCmd, sapiCmd, progressCmd, itemsCmd, mintKeyCmd, blogCmd, hostsCmd, saasCmd,
+		loginCmd, logoutCmd)
 }
 
 // initConfig reads in environment variables and config file if set

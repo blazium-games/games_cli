@@ -70,6 +70,23 @@ go test ./...
 go build -o chauffeur .
 ```
 
+## Personal uploads for students and contributors
+
+For a private team project, use your own account on your own computer. Get the project ID from your project workspace. Replace `game_123` with that ID in every command.
+
+```sh
+chauffeur login --game game_123 --name "Studio laptop"
+chauffeur addfiles --game game_123 --asset addfiles.yml --channel dev
+chauffeur logout --game game_123
+```
+
+1. Check the project, owner, device and code in the browser. Approve only a request you started. Use `--no-browser` to open the link yourself.
+2. Choose dev, beta or both and an end date. The key cannot publish to stable. Use an `addfiles.yml` that lists your build files.
+3. Use the same `--game` value with `build` or `addfiles`. Saved logins require the default service addresses and no other credentials. The project owner can keep using a deploy key.
+4. After uploading, `logout` erases the saved copy on that computer. To end server access, open **Personal upload keys** for the project and choose **Revoke** for that device. Other team members keep their own keys.
+
+Use a separate operating system account on a shared lab computer. On Windows the login is protected with your user’s DPAPI key. On macOS and Linux the local file is readable only by its owner. Never put a key in your project, chat or version control.
+
 ## Deploy key
 
 Export the game's deploy key, then:
