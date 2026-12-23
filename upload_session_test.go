@@ -431,3 +431,72 @@ func TestUploadRejectsOversizeLocally(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestUploadSlotDelay(t *testing.T) {
+	now := time.Date(2026, 12, 22, 11, 0, 0, 0, time.UTC)
+	for value, seconds := range map[string]int{
+		"": 90, "-1": 90, "xyz": 90, "0": 90, "5": 90, "180": 180, "7200": 7200, now.Add(125 * time.Second).Format(http.TimeFormat): 125,
+	} {
+		got := uploadSlotDelay(value, now)
+		want := time.Duration(seconds) * time.Second
+		if got < want || got >= want+15*time.Second {
+			t.Errorf("Retry-After %q: %s", value, got)
+		}
+	}
+	if uploadSlotsFull(&apiError{Status: 429, Code: 4290}) || uploadSlotsFull(&apiError{Status: 403, Code: 4291}) {
+		t.Fatal("misclassified a different error")
+	}
+}
+
+func TestClassUploadWaitsForSessionSlot(t *testing.T) {
+	shrinkUploads(t, 1024, 64<<10)
+	oldDelay, oldOut, oldErr, oldJSON := nextSlotDelay, stdout, stderr, jsonOutput
+	t.Cleanup(func() { nextSlotDelay, stdout, stderr, jsonOutput = oldDelay, oldOut, oldErr, oldJSON })
+	var out, progress strings.Builder
+	stdout, stderr, jsonOutput = &out, &progress, true
+	nextSlotDelay = func(value string, _ time.Time) time.Duration {
+		if value != "90" {
+			t.Fatalf("missing Retry-After: %q", value)
+		}
+		return time.Millisecond
+	}
+	var calls atomic.Int32
+	fu := &fakeUploader{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/tool/upload/sessions" && calls.Add(1) <= 7 {
+			w.Header().Set("Retry-After", "90")
+			writeEnvelope(w, 429, nil, 4291, "busy", nil)
+			return
+		}
+		fu.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	const size = 150000
+	path, sum := randomFile(t, size)
+	data, err := uploadBuildFile(testClient(srv.URL), buildFileUpload{Path: path, Size: size, Checksum: sum, BuildID: "b1", Platform: testPlatform})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fu.mu.Lock()
+	defer fu.mu.Unlock()
+	if data["file_uid"] != "file-2" || calls.Load() != 8 || fu.sessions != 1 || len(fu.data) != size || fu.chunkCalls != 3 {
+		t.Fatal("expected one file and one successful session")
+	}
+	if out.Len() != 0 || strings.Count(progress.String(), "no free upload slots") != 1 {
+		t.Fatalf("stdout=%q stderr=%q", out.String(), progress.String())
+	}
+}
+
+func TestClassUploadSlotWaitIsBounded(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Retry-After", "7200")
+		writeEnvelope(w, 429, nil, 4291, "busy", nil)
+	}))
+	defer srv.Close()
+	_, err := requestUploadSlot(testClient(srv.URL), nil)
+	if !uploadSlotsFull(err) || calls.Load() != 1 || !strings.Contains(err.Error(), "Try again") {
+		t.Fatalf("calls=%d err=%v", calls.Load(), err)
+	}
+}

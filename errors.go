@@ -96,7 +96,7 @@ var codeHints = map[int]string{
 	4290: "rate limited; wait a while and try again.",
 	4292: "this account already has uploads waiting for a virus scan; try again when one finishes.",
 	5032: "the virus scan queue is full; try again in a few minutes.",
-	4291: "too many open upload sessions for this game; wait for one to finish or expire.",
+	4291: "The account that owns this project has no free upload slots. Try again after another upload finishes or expires.",
 	// MCP events feed (JSON-RPC style codes).
 	-32601: "MCP events are not turned on yet.",
 	-32024: "a deploy key reads bug.created, build.scanned and crash.created for its own game only.",
