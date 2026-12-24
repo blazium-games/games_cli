@@ -29,6 +29,9 @@ type apiError struct {
 	Code    int
 	Message string
 	Data    map[string]any
+	// Beside is the data next to the error, where the analytics routes say what
+	// a name can be.
+	Beside map[string]any
 }
 
 func (e *apiError) Error() string {
