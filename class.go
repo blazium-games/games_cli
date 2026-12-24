@@ -23,15 +23,12 @@ var classIdentifier = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
 
 // This command group has no login, credential store or project client.
 func newClassCommand(transport http.RoundTripper) *cobra.Command {
-	group := &cobra.Command{Use: "class", Short: "View your classes, count submitted projects and download builds", Long: "Read class summaries as the lead or an assigned teacher. " + classAccessHelp}
+	group := &cobra.Command{Use: "class", Short: "View class progress, download builds or hand in a student build", Long: "Teachers can list classes, view project counts and download builds. Students can review a build and confirm a hand-in. Use your own account session in BLAZIUM_USER_TOKEN."}
 	// Cobra otherwise prints help and exits successfully for an unknown
 	// subcommand. Automation must never mistake that for a hand-in.
 	group.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 && !jsonOutput {
 			return cmd.Help()
-		}
-		if len(args) > 0 && args[0] == "submit" {
-			return usageErrorf("This CLI cannot submit class work. Nothing was submitted. Follow your course instructions.")
 		}
 		return usageErrorf("Choose a class command with chauffeur class --help")
 	}
@@ -53,7 +50,7 @@ Flags:
 	group.SetFlagErrorFunc(func(*cobra.Command, error) error {
 		return usageErrorf("Check the class options with chauffeur class --help")
 	})
-	group.AddCommand(&cobra.Command{
+	group.AddCommand(newClassSubmit(transport), &cobra.Command{
 		Use: "list", Short: "List the active classes you teach", Long: "Show each eligible class ID, name and role. " + classAccessHelp,
 		Example: "  chauffeur class list\n  chauffeur class list --json",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -146,36 +143,44 @@ func invalidClassResponse() error {
 
 // Only send the current user's token to the built-in API. Never follow a redirect
 // or surface an upstream body, which can contain administrative or student data.
-func readClass(cmd *cobra.Command, transport http.RoundTripper, path string, target any) error {
-	return callClass(cmd, transport, http.MethodGet, path, target)
-}
-
-func callClass(cmd *cobra.Command, transport http.RoundTripper, method, path string, target any) error {
+func classAccountClient(cmd *cobra.Command, transport http.RoundTripper, guidance string) (*Client, error) {
 	for _, flag := range []string{"access", "secret", "secret-stdin", "game", "url", "upload"} {
 		if f := cmd.Flags().Lookup(flag); f != nil && f.Changed {
-			return usageErrorf("%s", classAccessHelp)
+			return nil, usageErrorf("%s", guidance)
 		}
 	}
 	for _, key := range []string{"BLAZIUM_ACCESS_TOKEN", "BLAZIUM_SECRET_KEY", "BLAZIUM_BEARER_TOKEN", "BLAZIUM_GAME_UID"} {
 		if os.Getenv(key) != "" {
-			return usageErrorf("%s", classAccessHelp)
+			return nil, usageErrorf("%s", guidance)
 		}
 	}
 	if base := os.Getenv("BLAZIUM_API_URL"); base != "" && base != defaultAPIURL {
-		return usageErrorf("%s", classAccessHelp)
+		return nil, usageErrorf("%s", guidance)
 	}
 	if base := os.Getenv("BLAZIUM_UPLOAD_URL"); base != "" && base != defaultUploadURL {
-		return usageErrorf("%s", classAccessHelp)
+		return nil, usageErrorf("%s", guidance)
 	}
 	token := strings.TrimSpace(os.Getenv("BLAZIUM_USER_TOKEN"))
 	if token == "" || strings.HasPrefix(token, "upl_") || len(token) > 16384 || strings.ContainsAny(token, " \r\n\t") || termSafe(token) != token {
-		return usageErrorf("%s", classAccessHelp)
+		return nil, usageErrorf("%s", guidance)
 	}
 	client := NewBearerClient(defaultAPIURL, token, "")
 	client.httpClient.Timeout = 30 * time.Second
 	client.httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	if transport != nil {
 		client.httpClient.Transport = transport
+	}
+	return client, nil
+}
+
+func readClass(cmd *cobra.Command, transport http.RoundTripper, path string, target any) error {
+	return callClass(cmd, transport, http.MethodGet, path, target)
+}
+
+func callClass(cmd *cobra.Command, transport http.RoundTripper, method, path string, target any) error {
+	client, err := classAccountClient(cmd, transport, classAccessHelp)
+	if err != nil {
+		return err
 	}
 	req, err := client.newRequest(method, defaultAPIURL+path, nil)
 	if err != nil {
