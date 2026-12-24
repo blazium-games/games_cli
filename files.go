@@ -240,7 +240,7 @@ func uploadExistingTestBuild(c *Client, a *FilesAsset, upload buildFileUpload) e
 	if err != nil {
 		var api *apiError
 		if errors.As(err, &api) && api.Code == 4039 {
-			return &apiError{Status: api.Status, Code: api.Code, Message: "No matching test build. Check the version, type, app, OS, architecture and channel. Ask the project owner to create that build first."}
+			return &apiError{Status: api.Status, Code: api.Code, Message: "No matching test build. Check the version, type, app, OS, architecture and channel. For a class game, open Manage upload devices to prepare a target. Otherwise ask the project owner."}
 		}
 		return err
 	}

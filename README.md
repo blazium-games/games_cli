@@ -70,6 +70,26 @@ go test ./...
 go build -o chauffeur .
 ```
 
+## Personal uploads for students and contributors
+
+Use your own contributor or class account. Use the project ID shown under **Manage upload devices** for each command. Your `addfiles.yml` must match its app, type, version, operating system and architecture. Replace `game_123` with your project ID and choose the same channel as that build.
+
+```sh
+chauffeur login --game game_123 --name "Studio laptop"
+chauffeur addfiles --existing-test-build --game game_123 --asset addfiles.yml --channel dev
+chauffeur logout --game game_123
+```
+
+1. Run `chauffeur login`. On [the upload approval page](https://blazium.games/account/upload-login), enter the eight-character code from your terminal. Use `--no-browser` to open the page yourself. Never enter a code sent by another person.
+2. Check the project, owner and device. Approve dev, beta or both. The CLI saves the personal key automatically. No credentials need to be copied.
+3. For an assigned class game, return to **Manage upload devices** after login. Select your device, review the version, platform and channel, then prepare the empty test build. Use the generated file template and replace its sample paths with your own exports. If this project has no class team, ask the owner for an existing native test build.
+4. Use `addfiles --existing-test-build` with the exact same `--game` value, default service addresses and no other credentials. Unset `BLAZIUM_GAME_UID`. The saved key can upload native files only to an existing approved target. It cannot create a build, change store settings or publish to stable.
+5. After uploading, `logout` erases the saved copy on that computer. To end server access, open **Manage upload devices** for the project and confirm **Revoke access** for that device. Other team members keep their own keys.
+
+Use a separate operating system account on a shared lab computer. On Windows the login is protected with your user’s DPAPI key. On macOS and Linux the local file is readable only by its owner. Never put a key in your project, chat or version control.
+
+**Release dependency.** Deploy the upload approval page and its start and poll API endpoints before releasing this CLI. The upload service must support personal keys for existing native test builds.
+
 ## Deploy key
 
 Export the game's deploy key, then:
