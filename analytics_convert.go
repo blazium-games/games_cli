@@ -6,8 +6,6 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
@@ -256,15 +254,20 @@ func parseSectionedKV(raw []byte) ([]map[string]any, error) {
 	return out, nil
 }
 
-func convertRecordsToReferences(records []map[string]any, entityType, idField, nameField, imageField, categoryField string, flatten bool) ([]convertedReference, error) {
+func convertRecordsToReferences(records []map[string]any, entityType, idField, nameField, imageField, categoryField string, flatten bool) ([]convertedReference, []nameChange, error) {
 	if entityType == "" {
 		entityType = "item"
+	}
+	names := nameLog{}
+	entityType, err := names.allowed("entity type", entityType, false)
+	if err != nil {
+		return nil, nil, err
 	}
 	out := make([]convertedReference, 0, len(records))
 	for i, rec := range records {
 		idVal := strings.TrimSpace(fmt.Sprint(rec[idField]))
 		if idVal == "" || idVal == "<nil>" {
-			return nil, fmt.Errorf("record %d missing %q", i, idField)
+			return nil, nil, fmt.Errorf("record %d missing %q", i, idField)
 		}
 		nameVal := strings.TrimSpace(fmt.Sprint(rec[nameField]))
 		if nameVal == "" || nameVal == "<nil>" {
@@ -279,7 +282,7 @@ func convertRecordsToReferences(records []map[string]any, entityType, idField, n
 		}
 		if objectDepth(attrs, 0) > analyticsMaxObjectDepth {
 			if !flatten {
-				return nil, fmt.Errorf("record %d (%s) attributes exceed maximum object depth of %d (use --flatten to flatten)", i, idVal, analyticsMaxObjectDepth)
+				return nil, nil, fmt.Errorf("record %d (%s) attributes exceed maximum object depth of %d (use --flatten to flatten)", i, idVal, analyticsMaxObjectDepth)
 			}
 			attrs = flattenMapToDepth2(attrs)
 		}
@@ -300,25 +303,38 @@ func convertRecordsToReferences(records []map[string]any, entityType, idField, n
 			Attributes: attrs,
 		})
 	}
-	return out, nil
+	return out, names.changes, nil
 }
 
-func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]convertedSchema, error) {
+func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]convertedSchema, []nameChange, error) {
+	names := nameLog{}
 	byEvent := map[string]map[string]string{}
+	source := map[string]string{}
 	for i, rec := range records {
 		if objectDepth(rec, 0) > analyticsMaxObjectDepth {
 			if !flatten {
-				return nil, fmt.Errorf("record %d exceeds maximum object depth of %d (use --flatten to flatten)", i, analyticsMaxObjectDepth)
+				return nil, nil, fmt.Errorf("record %d exceeds maximum object depth of %d (use --flatten to flatten)", i, analyticsMaxObjectDepth)
 			}
 			rec = flattenMapToDepth2(rec)
 		}
-		evName := strings.TrimSpace(strings.ToLower(fmt.Sprint(rec["event"])))
-		if evName == "" || evName == "<nil>" {
-			evName = strings.TrimSpace(strings.ToLower(fmt.Sprint(rec["event_name"])))
+		evName := fmt.Sprint(rec["event"])
+		if strings.TrimSpace(evName) == "" || evName == "<nil>" {
+			evName = fmt.Sprint(rec["event_name"])
 		}
-		if evName == "" || evName == "<nil>" {
+		if strings.TrimSpace(evName) == "" || evName == "<nil>" {
 			evName = "custom_event"
 		}
+		rawEvent := evName
+		evName, err := names.allowed("event", rawEvent, false)
+		if err != nil {
+			return nil, nil, fmt.Errorf("record %d: %w", i, err)
+		}
+		// The service stores event names in lowercase, so case alone does not
+		// make two events.
+		if was, ok := source[evName]; ok && !strings.EqualFold(was, strings.TrimSpace(rawEvent)) {
+			return nil, nil, fmt.Errorf("events %q and %q both become %q; rename one", was, rawEvent, evName)
+		}
+		source[evName] = strings.TrimSpace(rawEvent)
 		if byEvent[evName] == nil {
 			byEvent[evName] = map[string]string{}
 		}
@@ -331,30 +347,68 @@ func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]converte
 			}
 		}
 	}
-	names := make([]string, 0, len(byEvent))
+	events := make([]string, 0, len(byEvent))
 	for n := range byEvent {
-		names = append(names, n)
+		events = append(events, n)
 	}
-	sort.Strings(names)
-	out := make([]convertedSchema, 0, len(names))
-	for _, n := range names {
+	sort.Strings(events)
+	out := make([]convertedSchema, 0, len(events))
+	for _, n := range events {
 		fNames := make([]string, 0, len(byEvent[n]))
 		for fk := range byEvent[n] {
 			fNames = append(fNames, fk)
 		}
 		sort.Strings(fNames)
 		fields := make([]convertedField, 0, len(fNames))
+		from := map[string]string{}
 		for _, fk := range fNames {
-			fields = append(fields, convertedField{Name: fk, Type: byEvent[n][fk]})
+			name, err := names.allowed("field of "+n, fk, true)
+			if err != nil {
+				return nil, nil, err
+			}
+			if was, ok := from[name]; ok {
+				return nil, nil, fmt.Errorf("fields %q and %q of event %q both become %q; rename one", was, fk, n, name)
+			}
+			from[name] = fk
+			fields = append(fields, convertedField{Name: name, Type: byEvent[n][fk]})
 		}
 		out = append(out, convertedSchema{EventName: n, Enabled: true, Fields: fields})
 	}
-	return out, nil
+	return out, names.changes, nil
 }
 
 func init() {
-	var inPath, outPath, format, mode, entityType, idField, nameField, imageField, categoryField, gameID, apiBase string
+	var inPath, outPath, format, mode, entityType, idField, nameField, imageField, categoryField string
 	var flatten, dryRun bool
+
+	convertRecords := func(cmd *cobra.Command, recs []map[string]any) (map[string]any, error) {
+		var changes []nameChange
+		var payload map[string]any
+		switch mode {
+		case "schema":
+			schemas, c, err := convertRecordsToSchemas(recs, flatten)
+			if err != nil {
+				return nil, err
+			}
+			changes, payload = c, map[string]any{"schemas": schemas}
+		case "references":
+			refs, c, err := convertRecordsToReferences(recs, entityType, idField, nameField, imageField, categoryField, flatten)
+			if err != nil {
+				return nil, err
+			}
+			changes, payload = c, map[string]any{"references": refs}
+		default:
+			return nil, usageErrorf("--mode is references or schema")
+		}
+		// On stderr, because stdout may be the manifest.
+		for _, c := range changes {
+			fmt.Fprintf(cmd.ErrOrStderr(), "Renamed %s %s to %s\n", termSafe(c.Kind), termSafe(strconv.Quote(c.From)), c.To)
+		}
+		if mode == "schema" && len(changes) > 0 {
+			fmt.Fprintln(cmd.ErrOrStderr(), "Your game has to send the new names")
+		}
+		return payload, nil
+	}
 
 	analyticsRootCmd := &cobra.Command{
 		Use:   "analytics",
@@ -376,19 +430,9 @@ func init() {
 			if err != nil {
 				return err
 			}
-			var payload map[string]any
-			if mode == "schema" {
-				schemas, err := convertRecordsToSchemas(recs, flatten)
-				if err != nil {
-					return err
-				}
-				payload = map[string]any{"schemas": schemas}
-			} else {
-				refs, err := convertRecordsToReferences(recs, entityType, idField, nameField, imageField, categoryField, flatten)
-				if err != nil {
-					return err
-				}
-				payload = map[string]any{"references": refs}
+			payload, err := convertRecords(cmd, recs)
+			if err != nil {
+				return err
 			}
 			encoded, err := json.MarshalIndent(payload, "", "  ")
 			if err != nil {
@@ -416,70 +460,44 @@ func init() {
 	syncCmd := &cobra.Command{
 		Use:   "sync",
 		Short: "Sync analytics schemas or references to Blazium Games (reads BLAZIUM_BEARER_TOKEN from env)",
+		Long: `Send analytics schemas or references to a game.
+
+References are added or updated, in as many requests as the list needs. Every
+request is checked before the first one is saved. Schemas replace the whole list.
+
+A deploy key cannot do this. Set BLAZIUM_BEARER_TOKEN to a developer login token
+or to an API key with the mcp:write scope, and name the game with --game or
+BLAZIUM_GAME_UID.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if inPath == "" || gameID == "" {
-				return fmt.Errorf("--in and --game are required")
+			if inPath == "" {
+				return usageErrorf("--in is required")
 			}
-			bearer := strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN"))
-			if bearer == "" {
-				return fmt.Errorf("BLAZIUM_BEARER_TOKEN environment variable is required (never pass tokens via CLI flags)")
+			client, game, err := accountClient(cmd, "analytics sync", analyticsWriteScope)
+			if err != nil {
+				return err
 			}
 			raw, err := os.ReadFile(inPath)
 			if err != nil {
 				return err
 			}
-			var body map[string]any
-			if err := json.Unmarshal(raw, &body); err != nil {
-				recs, perr := parseRecordsFromBytes(raw, detectFormat(inPath, format))
-				if perr != nil {
-					return perr
-				}
-				if mode == "schema" {
-					schemas, cerr := convertRecordsToSchemas(recs, flatten)
-					if cerr != nil {
-						return cerr
-					}
-					body = map[string]any{"schemas": schemas}
-				} else {
-					refs, cerr := convertRecordsToReferences(recs, entityType, idField, nameField, imageField, categoryField, flatten)
-					if cerr != nil {
-						return cerr
-					}
-					body = map[string]any{"references": refs}
-				}
-			}
-			body["dry_run"] = dryRun
-			endpoint := "/private/games/" + gameID + "/analytics/references"
-			if _, isSchema := body["schemas"]; isSchema || mode == "schema" {
-				endpoint = "/private/games/" + gameID + "/analytics/schemas"
-			}
-			base := strings.TrimRight(apiBase, "/")
-			if base == "" {
-				base = "https://api.blazium.online/api/v1"
-			}
-			payload, _ := json.Marshal(body)
-			req, err := http.NewRequest(http.MethodPut, base+endpoint, bytes.NewReader(payload))
+			body, ok, err := readManifest(raw)
 			if err != nil {
 				return err
 			}
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Authorization", "Bearer "+bearer)
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				return err
+			if !ok {
+				recs, err := parseRecordsFromBytes(raw, detectFormat(inPath, format))
+				if err != nil {
+					return err
+				}
+				if body, err = convertRecords(cmd, recs); err != nil {
+					return err
+				}
 			}
-			defer resp.Body.Close()
-			respBody, _ := io.ReadAll(resp.Body)
-			if resp.StatusCode >= 300 {
-				return fmt.Errorf("sync failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
-			}
-			_, _ = fmt.Fprintln(cmd.OutOrStdout(), string(respBody))
-			return nil
+			return signInHint(syncAnalytics(client, game, body, dryRun), "analytics sync", analyticsWriteScope)
 		},
 	}
 	syncCmd.Flags().StringVar(&inPath, "in", "", "Manifest or raw JSON/YAML/CSV/TSV/INI/TOML path")
-	syncCmd.Flags().StringVar(&gameID, "game", "", "Blazium Games asset UID")
-	syncCmd.Flags().StringVar(&apiBase, "api-url", "https://api.blazium.online/api/v1", "Blazium Games API base URL")
+	syncCmd.Flags().String("api-url", "", "Older name of --url")
 	syncCmd.Flags().StringVar(&format, "format", "auto", "Input format: auto|json|yaml|csv|tsv|ini|toml")
 	syncCmd.Flags().StringVar(&mode, "mode", "references", "Sync mode: references|schema")
 	syncCmd.Flags().StringVar(&entityType, "entity-type", "item", "Reference entity_type")

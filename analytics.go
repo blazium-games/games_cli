@@ -88,7 +88,12 @@ func num(v any) string {
 
 func printSapiAnalytics(d map[string]any) {
 	t, _ := d["totals"].(map[string]any)
-	logf("plan %v  since %v\n", d["plan"], d["since"])
+	// The service sends whether the Scripted API is on, and no plan.
+	state := "off"
+	if on, _ := d["enabled"].(bool); on {
+		state = "on"
+	}
+	logf("Scripted API %s  since %v\n", state, d["since"])
 	logf("calls %s  errors %s  refused %s (quota %s, rate %s, budget %s, feature off %s)\n",
 		num(t["calls"]), num(t["errors"]), num(t["refused"]), num(t["quota_rejects"]), num(t["rate_limited"]), num(t["budget_exceeded"]), num(t["feature_disabled"]))
 	logf("latency avg %s ms  p50 %s ms  p95 %s ms  max %s ms\n", num(t["avg_ms"]), num(t["p50_ms"]), num(t["p95_ms"]), num(t["max_ms"]))

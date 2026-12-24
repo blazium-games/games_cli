@@ -10,7 +10,7 @@ func TestAnalyticsConvertCSVToReferences(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse csv: %v", err)
 	}
-	refs, err := convertRecordsToReferences(recs, "item", "id", "name", "image_url", "category", false)
+	refs, _, err := convertRecordsToReferences(recs, "item", "id", "name", "image_url", "category", false)
 	if err != nil {
 		t.Fatalf("convert refs: %v", err)
 	}
@@ -25,7 +25,7 @@ func TestAnalyticsConvertINIToReferences(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse ini: %v", err)
 	}
-	refs, err := convertRecordsToReferences(recs, "level", "id", "name", "image_url", "category", false)
+	refs, _, err := convertRecordsToReferences(recs, "level", "id", "name", "image_url", "category", false)
 	if err != nil {
 		t.Fatalf("convert ini refs: %v", err)
 	}
@@ -40,10 +40,10 @@ func TestAnalyticsConvertDepth2EnforcementAndFlatten(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse json: %v", err)
 	}
-	if _, err := convertRecordsToReferences(recs, "enemy", "id", "name", "image_url", "category", false); err == nil {
+	if _, _, err := convertRecordsToReferences(recs, "enemy", "id", "name", "image_url", "category", false); err == nil {
 		t.Fatal("expected error for object depth > 2 without --flatten")
 	}
-	refs, err := convertRecordsToReferences(recs, "enemy", "id", "name", "image_url", "category", true)
+	refs, _, err := convertRecordsToReferences(recs, "enemy", "id", "name", "image_url", "category", true)
 	if err != nil {
 		t.Fatalf("expected flatten to succeed: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestAnalyticsConvertYAMLToSchema(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse yaml: %v", err)
 	}
-	schemas, err := convertRecordsToSchemas(recs, false)
+	schemas, _, err := convertRecordsToSchemas(recs, false)
 	if err != nil {
 		t.Fatalf("convert schemas: %v", err)
 	}
