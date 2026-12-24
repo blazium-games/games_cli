@@ -96,7 +96,12 @@ func printSapiAnalytics(d map[string]any) {
 	logf("Scripted API %s  since %v\n", state, d["since"])
 	logf("calls %s  errors %s  refused %s (quota %s, rate %s, budget %s, feature off %s)\n",
 		num(t["calls"]), num(t["errors"]), num(t["refused"]), num(t["quota_rejects"]), num(t["rate_limited"]), num(t["budget_exceeded"]), num(t["feature_disabled"]))
-	logf("latency avg %s ms  p50 %s ms  p95 %s ms  max %s ms\n", num(t["avg_ms"]), num(t["p50_ms"]), num(t["p95_ms"]), num(t["max_ms"]))
+	// Minutes from before the service kept latency counts have no exact percentile.
+	note := ""
+	if estimated, _ := t["percentiles_estimated"].(bool); estimated {
+		note = "  (p50 and p95 are estimates)"
+	}
+	logf("latency avg %s ms  p50 %s ms  p95 %s ms  max %s ms%s\n", num(t["avg_ms"]), num(t["p50_ms"]), num(t["p95_ms"]), num(t["max_ms"]), note)
 	logf("data reads %s  writes %s  outbound calls %s  internal calls %s  scheduled %s\n",
 		num(t["data_reads"]), num(t["data_writes"]), num(t["outbound_calls"]), num(t["internal_calls"]), num(t["scheduled"]))
 	logf("calls your scripts made to Blazium %s  over the log-only internal limit %s\n",
