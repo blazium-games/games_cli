@@ -522,6 +522,6 @@ BLAZIUM_GAME_UID.`,
 	syncCmd.Flags().BoolVar(&allowRemove, "allow-remove", false, "Allow a schema sync to remove event definitions that the file leaves out")
 
 	analyticsRootCmd.AddCommand(convertCmd, syncCmd, newAnalyticsCheckCmd(), newAnalyticsCodegenCmd(),
-		newAnalyticsQueryCmd(), newAnalyticsExportCmd(), newAnalyticsMetricsCmd(), newAnalyticsLiveCmd())
+		newAnalyticsQueryCmd(), newAnalyticsExportCmd(), newAnalyticsMetricsCmd(), newAnalyticsLiveCmd(), newAnalyticsFunnelsCmd())
 	rootCmd.AddCommand(analyticsRootCmd)
 }
