@@ -124,6 +124,10 @@ func emitError(err error) {
 		return
 	}
 	out := map[string]any{"ok": false, "exit_code": exitCode(err), "error": err.Error()}
+	var sue *structuredUsageError
+	if errors.As(err, &sue) && sue.details != nil {
+		out["report"] = sue.details
+	}
 	var ae *apiError
 	if errors.As(err, &ae) {
 		out["code"] = ae.Code
