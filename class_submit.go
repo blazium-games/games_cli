@@ -18,7 +18,7 @@ import (
 
 const (
 	studentClassHelp = "Use your existing student account session in BLAZIUM_USER_TOKEN. Omit project credentials, game selectors and custom service URLs."
-	handinNotice     = "Assigned staff can review this work. The school may retain each version after your account closes. Handing in locks this build. Use a new build for later uploads. Follow your course rules and keep using your university’s submission system unless instructed otherwise."
+	handinNotice     = "Assigned staff can review this work. The school keeps each version with no end date, also after you delete your account. To have one deleted, ask your school. Handing in locks this build. Use a new build for later uploads. Follow your course rules and keep using your university’s submission system unless instructed otherwise."
 	handinUncertain  = "The hand-in result is unknown. Check the submission status with course staff before trying again."
 )
 

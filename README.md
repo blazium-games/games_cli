@@ -131,7 +131,7 @@ chauffeur class submit class_blue --project game_garden --milestone 6 --build bu
 
 The first command only reviews the selection. Check every ID, file checksum, deadline and replacement notice. To accept the displayed notice and hand in that exact build, run the same command again with `--confirm` followed by the review revision. Add `--accept-late` only if the review says it will be late. Repeat the review if anything changes.
 
-Staff can review each version and the school may retain it after your account closes. Handing in locks this build. Use a new build for later uploads. Follow your course rules and continue using your university's submission system unless instructed otherwise.
+Staff can review each version. The school keeps it with no end date, also after you delete your account. To have one deleted, ask your school. Handing in locks this build. Use a new build for later uploads. Follow your course rules and continue using your university's submission system unless instructed otherwise.
 
 Keep your receipt private. With `--json`, a review returns `submitted: false`. A successful hand-in returns `submitted: true` and a receipt. If the outcome is uncertain, check with course staff before trying again.
 
