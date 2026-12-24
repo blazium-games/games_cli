@@ -210,7 +210,8 @@ Set symbols (or --symbols) to upload Breakpad symbols for the build.
 
 --demo marks an os=web upload as the browser demo, so the store shows a Demo tag and visitors who
 have not bought the game play it. --for-sale/--price-cents, --designations and --embed-supported set the
-same choices the website's build row has. Leave them all out and the choice saved on the website is kept.` + externalIDDoc + `
+same choices the website's build row has. Leave them all out and the choice saved on the website is kept.
+A new platform that is not free, such as telegram, youtube or crazygames, needs the Grow plan.` + externalIDDoc + `
 An existing build is reused as is, so a different external_id is not sent; a warning
 says so.` + platformFlagHelp + "\n\n" + authHelp,
 	Example: `  chauffeur addfiles --asset addfiles.yml

@@ -76,6 +76,7 @@ var codeHints = map[int]string{
 	4045: "the upload session expired or was not found; run the command again.",
 	4046: "the checksum does not match the uploaded bytes; the file may have changed during upload.",
 	4049: "symbol files must be Breakpad .sym files with a MODULE header, or a .zip of them.",
+	4068: "this project's plan does not include that. Upgrade on the project's Plan page, or remove what the message names from designations, export_targets or web_pack.",
 	4096: "the game owner must verify their email on blazium.games before uploading.",
 	4097: "the project owner is suspended and cannot upload.",
 	5031: "the web player service did not answer; retry the upload.",
