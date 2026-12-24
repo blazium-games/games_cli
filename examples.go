@@ -156,6 +156,9 @@ var commandExamples = map[string][]string{
 	"analytics check":   {"chauffeur analytics check --dir .", "chauffeur analytics check --dir . --schemas analytics.json --json"},
 	"analytics codegen": {"chauffeur analytics codegen --lang gdscript --out scripts/analytics_events.gd", "chauffeur analytics codegen --lang ts --in analytics.json --out src/analyticsEvents.ts"},
 	"analytics convert": {"chauffeur analytics convert --in items.csv --mode references --entity-type item --out items_manifest.json", "chauffeur analytics convert --in events.yaml --mode schema --flatten"},
+	"analytics export":  {"chauffeur analytics export --game <game_uid> --metrics active_players,new_players --by country --out players.csv"},
+	"analytics metrics": {"chauffeur analytics metrics", "chauffeur analytics metrics --json"},
+	"analytics query":   {"chauffeur analytics query --game <game_uid> --metrics new_players,retention_day_1 --step total --by country --compare-to previous_period", "chauffeur analytics query --game <game_uid> --metrics events:level_end --filter country=DE --from 2026-12-01 --json"},
 	"analytics sync":    {"chauffeur analytics sync --in items_manifest.json --game <game_uid> --dry-run", "chauffeur analytics sync --in items.csv --game <game_uid> --entity-type item"},
 }
 

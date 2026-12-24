@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -142,6 +143,8 @@ type APIResponse struct {
 		Message string         `json:"message"`
 		Data    map[string]any `json:"data,omitempty"`
 	} `json:"error,omitempty"`
+	// file is an answer that is not JSON.
+	file []byte
 }
 
 const maxResponseBytes = 8 << 20
@@ -172,6 +175,9 @@ func (c *Client) do(req *http.Request) (*APIResponse, http.Header, error) {
 	if len(raw) > maxResponseBytes {
 		return nil, resp.Header, &apiError{Status: resp.StatusCode, Message: "response is larger than 8 MB"}
 	}
+	if kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); kind == "text/csv" && req.Header.Get("Accept") == kind && resp.StatusCode == http.StatusOK {
+		return &APIResponse{Success: true, file: raw}, resp.Header, nil
+	}
 	var apiResp APIResponse
 	if err := json.Unmarshal(raw, &apiResp); err != nil {
 		msg := http.StatusText(resp.StatusCode)
@@ -184,6 +190,7 @@ func (c *Client) do(req *http.Request) (*APIResponse, http.Header, error) {
 		ae := &apiError{Status: resp.StatusCode}
 		if apiResp.Error != nil {
 			ae.Code, ae.Message, ae.Data = apiResp.Error.Code, apiResp.Error.Message, apiResp.Error.Data
+			ae.Beside = apiResp.Data
 		} else if ev, ok := apiResp.Data["event_error"].(map[string]any); ok {
 			// The event feed reports JSON-RPC style errors inside data.
 			code, _ := ev["code"].(float64)
@@ -217,6 +224,29 @@ func (c *Client) sendJSON(method, target string, body any) (*APIResponse, error)
 	}
 	resp, _, err := c.do(req)
 	return resp, err
+}
+
+// PostForCSV sends JSON and returns the CSV that the service answers with.
+// Errors come as JSON, as for every other request.
+func (c *Client) PostForCSV(endpoint string, body any) ([]byte, http.Header, error) {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to encode the request: %w", err)
+	}
+	req, err := c.newRequest(http.MethodPost, c.buildURL(endpoint), bytes.NewReader(raw))
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/csv")
+	resp, header, err := c.do(req)
+	if err != nil {
+		return nil, header, err
+	}
+	if resp.file == nil {
+		return nil, header, &apiError{Status: http.StatusOK, Message: "the service answered with JSON and not with a CSV"}
+	}
+	return resp.file, header, nil
 }
 
 // GetJSON sends a GET to the API.

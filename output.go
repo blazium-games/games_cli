@@ -19,9 +19,14 @@ var (
 	stderr io.Writer = os.Stderr
 )
 
-// logw is where progress goes: stderr with --json, otherwise stdout.
+// stdoutIsData is true while a command prints a file, so that nothing else gets
+// into it.
+var stdoutIsData bool
+
+// logw is where progress goes: stderr with --json or a file on stdout,
+// otherwise stdout.
 func logw() io.Writer {
-	if jsonOutput {
+	if jsonOutput || stdoutIsData {
 		return stderr
 	}
 	return stdout

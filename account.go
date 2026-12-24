@@ -21,14 +21,20 @@ const accountRequestTimeout = time.Minute
 // a deploy key change. It returns the client and the game it works on.
 // A deploy key that is also set is ignored, not used as a fallback.
 func accountClient(cmd *cobra.Command, action, scope string) (*Client, string, error) {
+	client, game, err := signedInClient(cmd, action, scope)
+	if err == nil && game == "" {
+		return nil, "", usageErrorf("the game is missing: pass --game or set BLAZIUM_GAME_UID to the game's UID")
+	}
+	return client, game, err
+}
+
+// signedInClient is accountClient for a command that can do without a game.
+func signedInClient(cmd *cobra.Command, action, scope string) (*Client, string, error) {
 	bearer := strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN"))
 	if bearer == "" {
 		return nil, "", usageErrorf("%s needs %s. Nothing was sent", action, accountLogin(scope))
 	}
 	game := strings.TrimSpace(viper.GetString("game_uid"))
-	if game == "" {
-		return nil, "", usageErrorf("the game is missing: pass --game or set BLAZIUM_GAME_UID to the game's UID")
-	}
 	base := strings.TrimSpace(viper.GetString("url"))
 	// analytics sync had its own --api-url before it read --url.
 	if f := cmd.Flags().Lookup("api-url"); f != nil && f.Changed {
