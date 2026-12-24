@@ -322,7 +322,11 @@ func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]converte
 			evName = fmt.Sprint(rec["event_name"])
 		}
 		if strings.TrimSpace(evName) == "" || evName == "<nil>" {
-			evName = "custom_event"
+			where := fmt.Sprintf("record %d", i)
+			if id := strings.TrimSpace(fmt.Sprint(rec["id"])); id != "" && id != "<nil>" {
+				where = fmt.Sprintf("record %q", id)
+			}
+			return nil, nil, fmt.Errorf("%s has no event name: give it an \"event\" key, such as {\"event\": \"level_done\", \"score\": 5}", where)
 		}
 		rawEvent := evName
 		evName, err := names.allowed("event", rawEvent, false)
@@ -346,6 +350,9 @@ func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]converte
 				byEvent[evName][k] = inferFieldType(v)
 			}
 		}
+	}
+	if len(byEvent) == 0 {
+		return nil, nil, fmt.Errorf("the file holds no events")
 	}
 	events := make([]string, 0, len(byEvent))
 	for n := range byEvent {
@@ -379,7 +386,7 @@ func convertRecordsToSchemas(records []map[string]any, flatten bool) ([]converte
 
 func init() {
 	var inPath, outPath, format, mode, entityType, idField, nameField, imageField, categoryField string
-	var flatten, dryRun bool
+	var flatten, dryRun, allowRemove bool
 
 	convertRecords := func(cmd *cobra.Command, recs []map[string]any) (map[string]any, error) {
 		var changes []nameChange
@@ -463,7 +470,9 @@ func init() {
 		Long: `Send analytics schemas or references to a game.
 
 References are added or updated, in as many requests as the list needs. Every
-request is checked before the first one is saved. Schemas replace the whole list.
+request is checked before the first one is saved. Schemas replace the whole list:
+the events that would be added, changed and removed are shown first, and nothing
+is removed without --allow-remove.
 
 A deploy key cannot do this. Set BLAZIUM_BEARER_TOKEN to a developer login token
 or to an API key with the mcp:write scope, and name the game with --game or
@@ -484,6 +493,9 @@ BLAZIUM_GAME_UID.`,
 			if err != nil {
 				return err
 			}
+			if _, schemas := body["schemas"]; ok && mode == "schema" && !schemas {
+				return usageErrorf("%s holds references, not schemas: leave out --mode schema", inPath)
+			}
 			if !ok {
 				recs, err := parseRecordsFromBytes(raw, detectFormat(inPath, format))
 				if err != nil {
@@ -493,7 +505,7 @@ BLAZIUM_GAME_UID.`,
 					return err
 				}
 			}
-			return signInHint(syncAnalytics(client, game, body, dryRun), "analytics sync", analyticsWriteScope)
+			return signInHint(syncAnalytics(client, game, body, dryRun, allowRemove), "analytics sync", analyticsWriteScope)
 		},
 	}
 	syncCmd.Flags().StringVar(&inPath, "in", "", "Manifest or raw JSON/YAML/CSV/TSV/INI/TOML path")
@@ -506,7 +518,8 @@ BLAZIUM_GAME_UID.`,
 	syncCmd.Flags().StringVar(&imageField, "image-field", "image_url", "Column/key holding image_url")
 	syncCmd.Flags().StringVar(&categoryField, "category-field", "category", "Column/key holding category")
 	syncCmd.Flags().BoolVar(&flatten, "flatten", false, "Flatten nested objects deeper than depth 2")
-	syncCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Validate against plan data limits without writing")
+	syncCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Show what would change and check the plan's data limit without saving")
+	syncCmd.Flags().BoolVar(&allowRemove, "allow-remove", false, "Allow a schema sync to remove event definitions that the file leaves out")
 
 	analyticsRootCmd.AddCommand(convertCmd, syncCmd)
 	rootCmd.AddCommand(analyticsRootCmd)

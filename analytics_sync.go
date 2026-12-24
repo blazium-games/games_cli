@@ -106,24 +106,12 @@ func readManifest(raw []byte) (map[string]any, bool, error) {
 	return body, found, nil
 }
 
-func syncAnalytics(c *Client, game string, body map[string]any, dryRun bool) error {
+func syncAnalytics(c *Client, game string, body map[string]any, dryRun, allowRemove bool) error {
 	if schemas, ok := body["schemas"]; ok {
 		if _, both := body["references"]; both {
 			return usageErrorf("the manifest has both schemas and references; sync them from two files")
 		}
-		resp, err := putSettings(c, gameSettingsPath(game, "analytics/schemas"), map[string]any{"schemas": schemas, "dry_run": dryRun})
-		if err != nil {
-			return err
-		}
-		if jsonOutput {
-			return emit(resp.Data)
-		}
-		if dryRun {
-			logf("Checked %s schemas; nothing was saved\n", num(resp.Data["schemas_count"]))
-		} else {
-			logf("Synced %s schemas\n", num(resp.Data["count"]))
-		}
-		return nil
+		return syncSchemas(c, gameSettingsPath(game, "analytics/schemas"), schemas, dryRun, allowRemove)
 	}
 	refs, err := refList(body["references"])
 	if err != nil {
@@ -201,6 +189,56 @@ func syncAnalytics(c *Client, game string, body map[string]any, dryRun bool) err
 		return emit(result)
 	}
 	logf("Synced %d references\n", total)
+	return nil
+}
+
+// syncSchemas replaces the whole list, so it asks for the difference first and
+// never removes a definition that the caller did not allow.
+func syncSchemas(c *Client, path string, schemas any, dryRun, allowRemove bool) error {
+	if list, ok := schemas.([]any); ok && len(list) == 0 {
+		return usageErrorf("the list of schemas is empty. Nothing was saved")
+	}
+	plan, err := putSettings(c, path, map[string]any{"schemas": schemas, "dry_run": true})
+	if err != nil {
+		return err
+	}
+	removed, ok := plan.Data["removed"].([]any)
+	if !ok {
+		return fmt.Errorf("the server did not say what this would remove. Nothing was saved")
+	}
+	for _, key := range []string{"added", "changed", "removed"} {
+		list, _ := plan.Data[key].([]any)
+		names := make([]string, 0, len(list))
+		for _, name := range list {
+			names = append(names, fmt.Sprint(name))
+		}
+		if len(names) > 0 {
+			logf("%s: %s\n", strings.ToUpper(key[:1])+key[1:], strings.Join(names, ", "))
+		}
+	}
+	notes, _ := plan.Data["notes"].([]any)
+	for _, note := range notes {
+		logf("Note: %v\n", note)
+	}
+	if dryRun {
+		if jsonOutput {
+			return emit(plan.Data)
+		}
+		logf("Checked the schemas; nothing was saved\n")
+		return nil
+	}
+	if len(removed) > 0 && !allowRemove {
+		return usageErrorf("this would remove %d event definitions. Nothing was saved. Add them to the file, or run again with --allow-remove", len(removed))
+	}
+	// The service stops the save if anything else would go by now.
+	resp, err := putSettings(c, path, map[string]any{"schemas": schemas, "dry_run": false, "expect_removed": removed})
+	if err != nil {
+		return err
+	}
+	if jsonOutput {
+		return emit(resp.Data)
+	}
+	logf("Synced %s schemas\n", num(resp.Data["count"]))
 	return nil
 }
 

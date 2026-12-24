@@ -380,3 +380,52 @@ func TestAnalyticsDryRunRetriesTheUsageRead(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// syncSchemaFile runs a schema sync against a server that answers the check
+// with the given removed list, and returns the output and the real saves.
+func syncSchemaFile(t *testing.T, file, removed string, extra ...string) (string, []seenRequest, error) {
+	t.Helper()
+	base, seen := settingsServer(t, func(int, seenRequest) (int, string) {
+		return 200, `{"success":true,"data":{"added":["level_done"],"changed":[],"removed":` + removed + `,"count":1,"notes":["login_started is not used"]}}`
+	})
+	env := map[string]string{"BLAZIUM_BEARER_TOKEN": "t", "BLAZIUM_API_URL": base}
+	out, err := runCLI(t, env, append([]string{"analytics", "sync", "--game", "g1", "--mode", "schema", "--in", tempFile(t, "events.json", file)}, extra...)...)
+	var saves []seenRequest
+	for _, r := range *seen {
+		if r.body["dry_run"] != true {
+			saves = append(saves, r)
+		}
+	}
+	return out, saves, err
+}
+
+func TestSchemaSyncNeverSavesByAccident(t *testing.T) {
+	for file, want := range map[string]string{
+		`{"level_done":{"score":5}}`: `"level_done" has no event name`,
+		`{}`:                         "no event",
+		`[]`:                         "no events",
+		`{"schemas":[]}`:             "is empty",
+		`{"schemas":{"a":1}}`:        "not a list",
+		`{"references":[{}]}`:        "holds references",
+	} {
+		if _, saves, err := syncSchemaFile(t, file, "[]"); err == nil || !strings.Contains(err.Error(), want) || len(saves) != 0 {
+			t.Errorf("%s: saves %d, error %v", file, len(saves), err)
+		}
+	}
+	const good = `{"event":"level_done","score":5}`
+	if out, saves, err := syncSchemaFile(t, good, `["boss_down"]`); err == nil || !strings.Contains(err.Error(), "remove 1") || !strings.Contains(out, "Removed: boss_down") || len(saves) != 0 {
+		t.Fatalf("a removal went through: saves %d, error %v, out %q", len(saves), err, out)
+	}
+	if _, saves, err := syncSchemaFile(t, good, "null"); err == nil || len(saves) != 0 {
+		t.Fatalf("a server that lists nothing: saves %d, error %v", len(saves), err)
+	}
+	if out, saves, err := syncSchemaFile(t, good, `["boss_down"]`, "--dry-run"); err != nil || len(saves) != 0 || !strings.Contains(out, "Added: level_done") || !strings.Contains(out, "Note: login_started is not used") {
+		t.Fatalf("a check: saves %d, error %v, out %q", len(saves), err, out)
+	}
+	for removed, extra := range map[string][]string{"[]": nil, `["boss_down"]`: {"--allow-remove"}} {
+		_, saves, err := syncSchemaFile(t, good, removed, extra...)
+		if err != nil || len(saves) != 1 || fmt.Sprint(saves[0].body["expect_removed"]) != strings.ReplaceAll(removed, `"`, "") {
+			t.Fatalf("a sync that removes %s: saves %+v, error %v", removed, saves, err)
+		}
+	}
+}
