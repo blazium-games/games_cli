@@ -153,6 +153,8 @@ var commandExamples = map[string][]string{
 	"sapi test":         {"chauffeur sapi test --dir sapi", "chauffeur sapi test --dir sapi --binary ./games_sapi --plan premium"},
 	"sapi usage":        {"chauffeur sapi usage", "chauffeur sapi usage --json"},
 	"sapi validate":     {"chauffeur sapi validate --dir sapi", "chauffeur sapi validate --dir sapi --plan business"},
+	"analytics check":   {"chauffeur analytics check --dir .", "chauffeur analytics check --dir . --schemas analytics.json --json"},
+	"analytics codegen": {"chauffeur analytics codegen --lang gdscript --out scripts/analytics_events.gd", "chauffeur analytics codegen --lang ts --in analytics.json --out src/analyticsEvents.ts"},
 	"analytics convert": {"chauffeur analytics convert --in items.csv --mode references --entity-type item --out items_manifest.json", "chauffeur analytics convert --in events.yaml --mode schema --flatten"},
 	"analytics sync":    {"chauffeur analytics sync --in items_manifest.json --game <game_uid> --dry-run", "chauffeur analytics sync --in items.csv --game <game_uid> --entity-type item"},
 }

@@ -121,6 +121,7 @@ func exitCode(err error) int {
 		return exitOK
 	}
 	var ue *usageError
+	var sue *structuredUsageError
 	var ae *apiError
 	var ne *networkError
 	var ie *integrityError
@@ -130,7 +131,7 @@ func exitCode(err error) int {
 		return exitAPI
 	case errors.As(err, &ne):
 		return exitNetwork
-	case errors.As(err, &ue):
+	case errors.As(err, &ue), errors.As(err, &sue):
 		return exitUsage
 	}
 	return exitUsage
