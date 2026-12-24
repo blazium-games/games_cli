@@ -24,10 +24,21 @@ var classIdentifier = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
 // This command group has no login, credential store or project client.
 func newClassCommand(transport http.RoundTripper) *cobra.Command {
 	group := &cobra.Command{Use: "class", Short: "View your classes and count submitted projects", Long: "Read class summaries as the lead or an assigned teacher. " + classAccessHelp}
+	// Cobra otherwise prints help and exits successfully for an unknown
+	// subcommand. Automation must never mistake that for a hand-in.
+	group.RunE = func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 && !jsonOutput {
+			return cmd.Help()
+		}
+		if len(args) > 0 && args[0] == "submit" {
+			return usageErrorf("This CLI cannot submit class work. Nothing was submitted. Follow your course instructions.")
+		}
+		return usageErrorf("Choose a class command with chauffeur class --help")
+	}
 	// Other global flags select projects, credentials or destinations. They
 	// do not apply to these commands, so keep them out of classroom help.
 	group.SetUsageTemplate(`Usage:
-  {{if .Runnable}}{{.UseLine}}{{else}}{{.CommandPath}} [command]{{end}}{{if .HasAvailableSubCommands}}
+  {{if .HasAvailableSubCommands}}{{.CommandPath}} [command]{{else}}{{.UseLine}}{{end}}{{if .HasAvailableSubCommands}}
 
 Available commands:{{range .Commands}}{{if .IsAvailableCommand}}
   {{rpad .Name .NamePadding}} {{.Short}}{{end}}{{end}}{{end}}{{if .HasExample}}

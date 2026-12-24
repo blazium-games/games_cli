@@ -243,3 +243,39 @@ func TestClassRejectsIncompleteData(t *testing.T) {
 		}
 	}
 }
+
+func TestClassCommandDispatch(t *testing.T) {
+	f := &classFixture{status: 200, body: "no request expected"}
+	for _, args := range [][]string{nil, {"--help"}} {
+		out, code := runClassFixture(t, f, nil, args...)
+		if code != exitOK || !strings.Contains(out, "chauffeur class [command]") ||
+			!strings.Contains(out, "list") || !strings.Contains(out, "status") {
+			t.Fatal("missing class help")
+		}
+	}
+	for _, args := range [][]string{
+		{"--json"}, {"submit"}, {"submit", "--json"}, {"submit", "hidden-value"},
+		{"hidden-value"}, {"hidden-value", "--json"}, {"status", "--json"},
+	} {
+		out, code := runClassFixture(t, f, nil, args...)
+		if code != exitUsage {
+			t.Fatal("missing or unknown class operation returned success")
+		}
+		if args[0] == "submit" && !strings.Contains(out, "Nothing was submitted") {
+			t.Fatal("missing hand-in guidance")
+		}
+		if wantsJSON(args) {
+			var reply struct {
+				OK    *bool
+				Exit  int `json:"exit_code"`
+				Error string
+			}
+			if json.Unmarshal([]byte(out), &reply) != nil || reply.OK == nil || *reply.OK || reply.Exit != exitUsage || reply.Error == "" {
+				t.Fatal("expected one structured usage error")
+			}
+		}
+	}
+	if f.calls != 0 {
+		t.Fatal("help and invalid operations must not query the service")
+	}
+}
