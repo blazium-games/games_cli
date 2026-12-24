@@ -215,7 +215,7 @@ func readClass(cmd *cobra.Command, transport http.RoundTripper, path string, tar
 }
 
 func classNetworkError() error {
-	return &networkError{err: errors.New("Could not read class information. Please try again.")}
+	return &networkError{err: errors.New("could not read class information, please try again")}
 }
 
 // Only fields needed for counting enter the projection. Do not print the board.
