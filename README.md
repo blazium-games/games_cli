@@ -127,7 +127,7 @@ Every command and flag is documented in the [command reference](https://docs.bla
 | Scripted API data | `sapi data` | [scripted-api-data](https://docs.blazium.games/docs/cli/reference/scripted-api-data) |
 | Scripted API config and secrets | `sapi config`, `sapi secret` | [scripted-api-config-and-secrets](https://docs.blazium.games/docs/cli/reference/scripted-api-config-and-secrets) |
 | Scripted API features | `sapi features`, `sapi feature` | [scripted-api-features](https://docs.blazium.games/docs/cli/reference/scripted-api-features) |
-| Progress | `progress show`, `progress apply` | [progress](https://docs.blazium.games/docs/cli/reference/progress) |
+| Progress | `progress show`, `progress apply` (needs a developer login, not a deploy key) | [progress](https://docs.blazium.games/docs/cli/reference/progress) |
 | Items | `items` | [items](https://docs.blazium.games/docs/cli/reference/items) |
 | Mint keys | `mint-key` | [mint-key](https://docs.blazium.games/docs/cli/reference/mint-key) |
 | Blog | `blog`, `blog show` | [blog](https://docs.blazium.games/docs/cli/reference/blog) |
