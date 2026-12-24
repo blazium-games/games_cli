@@ -117,9 +117,13 @@ With a current verified teacher session supplied through `BLAZIUM_USER_TOKEN`, r
 chauffeur class list
 chauffeur class status class_blue
 chauffeur class status class_blue --json
+chauffeur class pull class_blue --dir ./class
+chauffeur class pull class_blue --milestone 12 --dir ./first-build
 ```
 
 The list includes active classes you lead or teach. Status counts linked projects for each milestone. A late hand-in counts as submitted. An upload without a hand-in still counts as missing. The date is the scheduled class deadline. Both commands support `--json` and omit student identities and individual submissions.
+
+`class pull` saves the newest build of every team, or the build each team handed in for one milestone, into one folder per team. It checks each file against its sha256 and keeps files that are already there. It skips web builds, which play in the browser. If a file is still being scanned or failed its scan, the command saves the rest and exits 2. Written hand-ins stay on the website. We record which files you download.
 
 ## Commands
 

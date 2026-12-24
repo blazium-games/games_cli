@@ -439,6 +439,17 @@ others; the command exits 2 when any failed. Files can be several gigabytes:
 }
 
 func pullBuildFile(c *Client, buildID, dir string, f buildFileRow, force, quiet bool, maxSize int64, it *pullItem) error {
+	return saveBuildFile(c, dir, f, force, quiet, maxSize, it, func() (map[string]any, error) {
+		resp, err := c.GetJSON("/tool/builds/" + url.PathEscape(buildID) + "/files/" + url.PathEscape(f.UID) + "/download")
+		if err != nil {
+			return nil, err
+		}
+		return resp.Data, nil
+	})
+}
+
+// saveBuildFile writes one file below dir. ask returns a fresh download link.
+func saveBuildFile(c *Client, dir string, f buildFileRow, force, quiet bool, maxSize int64, it *pullItem, ask func() (map[string]any, error)) error {
 	if !safeFileName(f.Filename) {
 		return fmt.Errorf("the listing names a file the CLI will not write to disk")
 	}
@@ -458,14 +469,11 @@ func pullBuildFile(c *Client, buildID, dir string, f buildFileRow, force, quiet 
 		}
 	}
 	link := func() (map[string]any, error) {
-		resp, err := c.GetJSON("/tool/builds/" + url.PathEscape(buildID) + "/files/" + url.PathEscape(f.UID) + "/download")
-		if err != nil {
-			return nil, err
+		data, err := ask()
+		if err == nil && str(data["url"]) == "" {
+			err = fmt.Errorf("the service sent no download link")
 		}
-		if str(resp.Data["url"]) == "" {
-			return nil, fmt.Errorf("the service sent no download link")
-		}
-		return resp.Data, nil
+		return data, err
 	}
 	first, err := link()
 	if err != nil {
