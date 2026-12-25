@@ -55,6 +55,9 @@ func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing
 	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
 		return err
 	}
+	if err := validateWebPackFields(platform.OS, asset.WebPack, asset.ExportTargets); err != nil {
+		return err
+	}
 	allow, hostsUnreadable := client.pageHosts(asset)
 	if err := scanWebPack(asset.WebEngine, filePaths, followSymlinks, allow, hostsUnreadable); err != nil {
 		return err
@@ -108,7 +111,8 @@ func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing
 	logln("Uploading file...")
 	data, err := uploadBuildFile(client, buildFileUpload{
 		Path: tempZip, Size: st.Size(), Checksum: checksum, BuildID: buildID, Platform: platform, App: asset.App.id(),
-		WebEngine: asset.WebEngine, WebVersion: asset.WebVersion, WebVariant: asset.WebVariant, Offer: offerFrom(asset),
+		WebEngine: asset.WebEngine, WebVersion: asset.WebVersion, WebVariant: asset.WebVariant,
+		WebPack: asset.WebPack, ExportTargets: asset.ExportTargets, Offer: offerFrom(asset),
 	})
 	if err != nil {
 		if created {

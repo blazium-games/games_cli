@@ -191,6 +191,8 @@ type FilesAsset struct {
 	WebEngine     string      `yaml:"web_engine,omitempty"`
 	WebVersion    string      `yaml:"web_version,omitempty"`
 	WebVariant    string      `yaml:"web_variant,omitempty"`
+	WebPack       string      `yaml:"web_pack,omitempty"`
+	ExportTargets string      `yaml:"export_targets,omitempty"`
 	Channel       string      `yaml:"channel"`
 	OS            string      `yaml:"os"`
 	Arch          string      `yaml:"arch"`

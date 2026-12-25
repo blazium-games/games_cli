@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 
@@ -155,10 +154,12 @@ var itemsIconCmd = &cobra.Command{
 		}
 		id, _ := cmd.Flags().GetInt64("itemdef")
 		path, _ := cmd.Flags().GetString("file")
-		if _, err := os.Stat(path); err != nil {
+		f, err := openNoSymlink(path)
+		if err != nil {
 			return usageErrorf("read %s: %v", path, err)
 		}
-		resp, _, err := client.PostMultipart(client.buildURL("/tool/items/icon"), []formField{{"itemdef_id", strconv.FormatInt(id, 10)}}, []formFile{{Field: "file", Path: path, Length: -1}}, nil)
+		defer f.Close()
+		resp, _, err := client.PostMultipart(client.buildURL("/tool/items/icon"), []formField{{"itemdef_id", strconv.FormatInt(id, 10)}}, []formFile{{Field: "file", Path: path, File: f, Length: -1}}, nil)
 		if err != nil {
 			return err
 		}
