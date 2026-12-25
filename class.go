@@ -23,7 +23,7 @@ var classIdentifier = regexp.MustCompile("^[A-Za-z0-9_-]{1,64}$")
 
 // This command group has no login, credential store or project client.
 func newClassCommand(transport http.RoundTripper) *cobra.Command {
-	group := &cobra.Command{Use: "class", Short: "View your classes and count submitted projects", Long: "Read class summaries as the lead or an assigned teacher. " + classAccessHelp}
+	group := &cobra.Command{Use: "class", Short: "View your classes, count submitted projects and download builds", Long: "Read class summaries as the lead or an assigned teacher. " + classAccessHelp}
 	// Cobra otherwise prints help and exits successfully for an unknown
 	// subcommand. Automation must never mistake that for a hand-in.
 	group.RunE = func(cmd *cobra.Command, args []string) error {
@@ -130,7 +130,7 @@ Flags:
 			logln("Submitted includes late hand-ins. Uploads alone do not count.")
 			return nil
 		},
-	})
+	}, newClassPullCommand(transport))
 	return group
 }
 
@@ -147,6 +147,10 @@ func invalidClassResponse() error {
 // Only send the current user's token to the built-in API. Never follow a redirect
 // or surface an upstream body, which can contain administrative or student data.
 func readClass(cmd *cobra.Command, transport http.RoundTripper, path string, target any) error {
+	return callClass(cmd, transport, http.MethodGet, path, target)
+}
+
+func callClass(cmd *cobra.Command, transport http.RoundTripper, method, path string, target any) error {
 	for _, flag := range []string{"access", "secret", "secret-stdin", "game", "url", "upload"} {
 		if f := cmd.Flags().Lookup(flag); f != nil && f.Changed {
 			return usageErrorf("%s", classAccessHelp)
@@ -173,7 +177,7 @@ func readClass(cmd *cobra.Command, transport http.RoundTripper, path string, tar
 	if transport != nil {
 		client.httpClient.Transport = transport
 	}
-	req, err := client.newRequest(http.MethodGet, defaultAPIURL+path, nil)
+	req, err := client.newRequest(method, defaultAPIURL+path, nil)
 	if err != nil {
 		return usageErrorf("Invalid class request")
 	}
@@ -194,6 +198,10 @@ func readClass(cmd *cobra.Command, transport http.RoundTripper, path string, tar
 			if path == "/private/classes" {
 				msg = "Class listing is unavailable on this server. Check your classes on Blazium Games."
 			}
+		case 409:
+			msg = "This file is still being scanned. Try again later."
+		case 422:
+			msg = "This file failed its virus scan."
 		case 429:
 			msg = "Too many requests. Wait before checking the class again."
 		}
