@@ -124,8 +124,22 @@ chauffeur crashes stack <crash-id>                      # print a symbolicated s
 chauffeur builds symbols pull <build-id> --dir ./symbols  # Breakpad layout for minidump_stackwalk
 chauffeur builds files pull <build-id> --dir ./builds   # checked against their sha256
 chauffeur media pull --dir ./store-art
-```n
+```
+
 Downloads are streamed to disk, resumed after a dropped connection, checked, and renamed into place only when complete. `--max-size` (default 2GiB) caps a file, `--force` fetches files that are already there, and `--quiet` or `--json` silence progress. A pull that fails some files exits 2 and still saves the rest. Crashes are kept for the plan's retention window. Dumps can hold memory from a player's machine; keep them private. Deploy-key headers go to the API host only, never to the storage links.
+
+## Is the new build worse?
+
+The deploy key also reads how the game runs for players, so a CI job can compare two builds:
+
+```bash
+chauffeur metrics compare frame_time --build-a <old-build-id> --build-b <new-build-id> --json   # read "verdict"
+chauffeur metrics query frame_time --by scene           # which scene is slow
+chauffeur metrics worst frame_time                      # the worst moments of the last 7 days, with their crashes
+chauffeur errors --build-id <new-build-id>              # script errors
+```
+
+The verdict is `higher`, `lower`, `no_clear_change` or `not_enough_data`. `chauffeur health` shows starts and crash-free devices for each build. It needs a developer login or an API key with the `mcp:analytics.read` scope in `BLAZIUM_BEARER_TOKEN`, not a deploy key.
 
 ## Check your classes
 
@@ -170,6 +184,7 @@ Every command and flag is documented in the [command reference](https://docs.bla
 | Store images | `media list`, `cover`, `thumbnail`, `add`, `delete`, `move`, `order`, `pull` | [media](https://docs.blazium.games/docs/cli/reference/media) |
 | Game info | `info`, `builds list`, `builds files`, `builds files pull`, `builds symbols`, `builds symbols pull` | [game-info](https://docs.blazium.games/docs/cli/reference/game-info) |
 | Crashes | `crashes`, `crashes groups`, `get`, `stack`, `dump`, `log`, `pull` | [crashes](https://docs.blazium.games/docs/cli/reference/crashes) |
+| Health and performance | `health`, `errors`, `metrics`, `metrics query`, `metrics compare`, `metrics worst` | [health-and-performance](https://docs.blazium.games/docs/cli/reference/health-and-performance) |
 | Bugs and events | `bugs`, `bugs screenshot`, `bugs log`, `bugs pull` (`--with-crash`), `events list`, `events tail` | [bugs-and-events](https://docs.blazium.games/docs/cli/reference/bugs-and-events) |
 | Scripted lobbies | `lobby publish`, `list`, `status`, `set`, `analytics`, `audit` | [lobby](https://docs.blazium.games/docs/cli/reference/lobby) |
 | Lobby data | `lobby data`, `lobby config`, `lobby secret`, `lobby usage` | [lobby-data](https://docs.blazium.games/docs/cli/reference/lobby-data) |
