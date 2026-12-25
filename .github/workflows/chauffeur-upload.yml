@@ -12,6 +12,13 @@ env:
 permissions:
   contents: read
 
+# One release at a time, so that an older one cannot replace the newer "latest"
+# files. GitHub drops a waiting release when a newer one arrives, which has the
+# same commits and more.
+concurrency:
+  group: chauffeur-${{ github.event_name == 'push' && 'release' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -78,7 +85,9 @@ jobs:
         run: |
           set -euo pipefail
           COMPUTED="${{ steps.version.outputs.simple_version }}"
-          BASE="0.1.0"
+          # npm shows a new version only minutes after it was published, so the next
+          # number comes from the commits on master. Commit 133 is version 0.1.56.
+          BASE="0.1.$(( $(git rev-list --count HEAD) - 77 ))"
           NPM_LATEST="$(curl -fsSL -H 'Cache-Control: no-cache' https://registry.npmjs.org/@blazium-games%2fcli/latest | jq -r '.version // empty' || true)"
           if [[ "$NPM_LATEST" == "null" ]]; then
             NPM_LATEST=""
@@ -96,7 +105,7 @@ jobs:
               CANDIDATE="$(bump_patch "$NPM_LATEST")"
             fi
           fi
-          echo "computed=${COMPUTED} npm_latest=${NPM_LATEST:-none} => ${CANDIDATE}"
+          echo "computed=${COMPUTED} base=${BASE} npm_latest=${NPM_LATEST:-none} => ${CANDIDATE}"
           echo "simple_version=${CANDIDATE}" >> "$GITHUB_OUTPUT"
 
   build-and-upload:
@@ -229,7 +238,7 @@ jobs:
           pattern: chauffeur-*
           path: dist/bins
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org

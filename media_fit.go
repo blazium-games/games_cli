@@ -6,6 +6,7 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"math"
 	"os"
 	"strings"
@@ -32,11 +33,12 @@ func prepareImage(path string, slot imageSlot, fit bool) (string, func(), error)
 	if !fit {
 		return path, noop, nil
 	}
-	st, err := os.Stat(path)
-	if err != nil || st.IsDir() {
-		return path, noop, nil // checkImage reports unreadable paths and directories
+	f, err := openNoSymlink(path)
+	if err != nil {
+		return path, noop, nil // checkImage reports unreadable paths, directories and symlinks
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(f)
+	f.Close()
 	if err != nil {
 		return "", noop, usageErrorf("cannot read image %s: %v", path, err)
 	}
@@ -45,7 +47,7 @@ func prepareImage(path string, slot imageSlot, fit bool) (string, func(), error)
 		return path, noop, nil // checkImage reports the decode error
 	}
 	tooBig := cfg.Width > slot.maxW || cfg.Height > slot.maxH
-	tooHeavy := st.Size() > slot.maxBytes
+	tooHeavy := int64(len(data)) > slot.maxBytes
 	if !tooBig && !tooHeavy {
 		return path, noop, nil
 	}

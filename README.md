@@ -70,6 +70,24 @@ go test ./...
 go build -o chauffeur .
 ```
 
+## Personal uploads for students and contributors
+
+Use your own contributor or class account. Use the project ID shown under **Manage upload devices** for each command. Your `addfiles.yml` must match its app, type, version, operating system and architecture. Replace `game_123` with your project ID and choose the same channel as that build.
+
+```sh
+chauffeur login --game game_123 --name "Studio laptop"
+chauffeur addfiles --existing-test-build --game game_123 --asset addfiles.yml --channel dev
+chauffeur logout --game game_123
+```
+
+1. Run `chauffeur login`. On [the upload approval page](https://blazium.games/account/upload-login), enter the eight-character code from your terminal. Use `--no-browser` to open the page yourself. Never enter a code sent by another person.
+2. Check the project, owner and device. Approve dev, beta or both. The CLI saves the personal key automatically. No credentials need to be copied.
+3. For an assigned class game, return to **Manage upload devices** after login. Select your device, review the version, platform and channel, then prepare the empty test build. Use the generated file template and replace its sample paths with your own exports. If this project has no class team, ask the owner for an existing native test build.
+4. Use `addfiles --existing-test-build` with the exact same `--game` value, default service addresses and no other credentials. Unset `BLAZIUM_GAME_UID`. The saved key can upload native files only to an existing approved target. It cannot create a build, change store settings or publish to stable.
+5. After uploading, `logout` erases the saved copy on that computer. To end server access, open **Manage upload devices** for the project and confirm **Revoke access** for that device. Other team members keep their own keys.
+
+Use a separate operating system account on a shared lab computer. On Windows the login is protected with your user’s DPAPI key. On macOS and Linux the local file is readable only by its owner. Never put a key in your project, chat or version control.
+
 ## Deploy key
 
 Export the game's deploy key, then:
@@ -133,6 +151,8 @@ Use your own student session in `BLAZIUM_USER_TOKEN`. Omit game credentials, gam
 chauffeur class submit class_blue --project game_garden --milestone 6 --build build_first
 ```
 
+Hand-ins may not be open yet. The command then says so and nothing is submitted.
+
 The first command only reviews the selection. Check every ID, file checksum, deadline and replacement notice. To accept the displayed notice and hand in that exact build, run the same command again with `--confirm` followed by the review revision. Add `--accept-late` only if the review says it will be late. Repeat the review if anything changes.
 
 Staff can review each version. The school keeps it with no end date, also after you delete your account. To have one deleted, ask your school. Handing in locks this build. Use a new build for later uploads. Follow your course rules and continue using your university's submission system unless instructed otherwise.
@@ -158,7 +178,7 @@ Every command and flag is documented in the [command reference](https://docs.bla
 | Scripted API config and secrets | `sapi config`, `sapi secret` | [scripted-api-config-and-secrets](https://docs.blazium.games/docs/cli/reference/scripted-api-config-and-secrets) |
 | Scripted API features | `sapi features`, `sapi feature` | [scripted-api-features](https://docs.blazium.games/docs/cli/reference/scripted-api-features) |
 | Progress | `progress show`, `progress apply` (needs a developer login, not a deploy key) | [progress](https://docs.blazium.games/docs/cli/reference/progress) |
-| Analytics | `analytics query`, `analytics export`, `analytics metrics`, `analytics check`, `analytics codegen`, `analytics convert`, `analytics sync` | [analytics](https://docs.blazium.games/docs/cli/reference/analytics) |
+| Analytics | `analytics query`, `analytics export`, `analytics metrics`, `analytics live`, `analytics check`, `analytics codegen`, `analytics convert`, `analytics sync` | [analytics](https://docs.blazium.games/docs/cli/reference/analytics) |
 | Items | `items` | [items](https://docs.blazium.games/docs/cli/reference/items) |
 | Mint keys | `mint-key` | [mint-key](https://docs.blazium.games/docs/cli/reference/mint-key) |
 | Blog | `blog`, `blog show` | [blog](https://docs.blazium.games/docs/cli/reference/blog) |

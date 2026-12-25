@@ -254,6 +254,9 @@ func TestClassSubmitStaleOrAmbiguousDoesNotRetry(t *testing.T) {
 		if (status == 0 || status >= 500 || status == 302 || status == 307) && !strings.Contains(out, handinUncertain) {
 			t.Fatal("ambiguous submission needs recovery guidance")
 		}
+		if status == 404 && !strings.Contains(out, "Nothing was submitted. Hand-ins are not open yet") {
+			t.Fatal("a closed hand-in must say that nothing was submitted")
+		}
 		if status == 409 && !strings.Contains(out, "Review the build again") {
 			t.Fatal("missing stale guidance")
 		}

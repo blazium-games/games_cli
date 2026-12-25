@@ -167,7 +167,7 @@ func (s handinRequest) failure(status int) error {
 	case 429:
 		msg = "Too many hand-in requests. Wait before reviewing the build again."
 	case 404, 405:
-		msg = "This student hand-in is unavailable. Check your course instructions and the selected IDs."
+		msg = "Nothing was submitted. Hand-ins are not open yet, or one of the selected IDs is not yours. Follow your course instructions."
 	}
 	return &apiError{Status: status, Message: msg}
 }
