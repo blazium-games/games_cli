@@ -37,17 +37,22 @@ func TestPrintAnalyticsAndAudit(t *testing.T) {
 	defer restore()
 	printSapiAnalytics(map[string]any{
 		"enabled": true, "since": "2026-01-01",
-		"totals": map[string]any{"calls": 1200.0, "errors": 3.0, "refused": 7.0, "quota_rejects": 4.0, "avg_ms": 4.5, "p95_ms": 20.0, "script_internal_calls": 118.0, "internal_would_reject": 6.0},
+		"totals": map[string]any{"calls": 1200.0, "errors": 3.0, "refused": 7.0, "quota_rejects": 4.0, "avg_ms": 4.5, "p95_ms": 20.0, "percentiles_estimated": true, "script_internal_calls": 118.0, "internal_would_reject": 6.0},
 		"logics": []any{map[string]any{"logic": "daily", "calls": 900.0, "errors": 1.0, "refused": 2.0}},
 		"daily":  []any{map[string]any{"day": "2026-01-02", "calls": 100.0, "errors": 0.0, "refused": 0.0}},
 	})
-	for _, want := range []string{"Scripted API on  since 2026-01-01", "calls 1200", "refused 7", "quota 4", "avg 4.5 ms", "made to Blazium 118", "internal limit 6", "daily", "2026-01-02"} {
+	for _, want := range []string{"Scripted API on  since 2026-01-01", "calls 1200", "refused 7", "quota 4", "avg 4.5 ms", "p95 20 ms", "(p50 and p95 are estimates)", "made to Blazium 118", "internal limit 6", "daily", "2026-01-02"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("missing %q in:\n%s", want, out.String())
 		}
 	}
 	if strings.Contains(out.String(), "<nil>") {
 		t.Fatalf("printed a missing value:\n%s", out.String())
+	}
+	out.Reset()
+	printSapiAnalytics(map[string]any{"totals": map[string]any{"p95_ms": 20.0, "percentiles_estimated": false}})
+	if strings.Contains(out.String(), "estimate") {
+		t.Fatalf("exact percentiles are called an estimate:\n%s", out.String())
 	}
 	out.Reset()
 	printLobbyAnalytics(map[string]any{

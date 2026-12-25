@@ -35,7 +35,12 @@ func runCLI(t *testing.T, env map[string]string, args ...string) (string, error)
 	}
 	reset := func(f *pflag.Flag) {
 		if f.Changed {
-			_ = f.Value.Set(f.DefValue)
+			// The default of a list is not a text that Set reads.
+			if list, ok := f.Value.(pflag.SliceValue); ok {
+				_ = list.Replace(nil)
+			} else {
+				_ = f.Value.Set(f.DefValue)
+			}
 			f.Changed = false
 		}
 	}

@@ -419,7 +419,7 @@ func init() {
 
 	analyticsRootCmd := &cobra.Command{
 		Use:   "analytics",
-		Short: "Check, codegen, convert, and sync analytics event schemas and reference entities",
+		Short: "Ask for numbers of your game, and check, generate, convert and sync event schemas and references",
 	}
 
 	convertCmd := &cobra.Command{
@@ -521,6 +521,7 @@ BLAZIUM_GAME_UID.`,
 	syncCmd.Flags().BoolVar(&dryRun, "dry-run", false, "Show what would change and check the plan's data limit without saving")
 	syncCmd.Flags().BoolVar(&allowRemove, "allow-remove", false, "Allow a schema sync to remove event definitions that the file leaves out")
 
-	analyticsRootCmd.AddCommand(convertCmd, syncCmd, newAnalyticsCheckCmd(), newAnalyticsCodegenCmd())
+	analyticsRootCmd.AddCommand(convertCmd, syncCmd, newAnalyticsCheckCmd(), newAnalyticsCodegenCmd(),
+		newAnalyticsQueryCmd(), newAnalyticsExportCmd(), newAnalyticsMetricsCmd(), newAnalyticsLiveCmd())
 	rootCmd.AddCommand(analyticsRootCmd)
 }

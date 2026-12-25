@@ -129,6 +129,18 @@ chauffeur media pull --dir ./store-art
 ```n
 Downloads are streamed to disk, resumed after a dropped connection, checked, and renamed into place only when complete. `--max-size` (default 2GiB) caps a file, `--force` fetches files that are already there, and `--quiet` or `--json` silence progress. A pull that fails some files exits 2 and still saves the rest. Crashes are kept for the plan's retention window. Dumps can hold memory from a player's machine; keep them private. Deploy-key headers go to the API host only, never to the storage links.
 
+## Check your classes
+
+With a current verified teacher session supplied through `BLAZIUM_USER_TOKEN`, run these commands from a shell without project credentials, game selectors or custom service URLs. Keep the token out of your command line. Replace `class_blue` with an ID from the list.
+
+```text
+chauffeur class list
+chauffeur class status class_blue
+chauffeur class status class_blue --json
+```
+
+The list includes active classes you lead or teach. Status counts linked projects for each milestone. A late hand-in counts as submitted. An upload without a hand-in still counts as missing. The date is the scheduled class deadline. Both commands support `--json` and omit student identities and individual submissions.
+
 ## Commands
 
 Every command and flag is documented in the [command reference](https://docs.blazium.games/docs/cli/reference). `chauffeur <command> --help` prints the same text, and `chauffeur gendocs --dir <folder>` writes it as Markdown from your binary.
@@ -148,7 +160,7 @@ Every command and flag is documented in the [command reference](https://docs.bla
 | Scripted API config and secrets | `sapi config`, `sapi secret` | [scripted-api-config-and-secrets](https://docs.blazium.games/docs/cli/reference/scripted-api-config-and-secrets) |
 | Scripted API features | `sapi features`, `sapi feature` | [scripted-api-features](https://docs.blazium.games/docs/cli/reference/scripted-api-features) |
 | Progress | `progress show`, `progress apply` (needs a developer login, not a deploy key) | [progress](https://docs.blazium.games/docs/cli/reference/progress) |
-| Analytics | `analytics check`, `analytics codegen`, `analytics convert`, `analytics sync` | [analytics](https://docs.blazium.games/docs/cli/reference/analytics) |
+| Analytics | `analytics query`, `analytics export`, `analytics metrics`, `analytics live`, `analytics check`, `analytics codegen`, `analytics convert`, `analytics sync` | [analytics](https://docs.blazium.games/docs/cli/reference/analytics) |
 | Items | `items` | [items](https://docs.blazium.games/docs/cli/reference/items) |
 | Mint keys | `mint-key` | [mint-key](https://docs.blazium.games/docs/cli/reference/mint-key) |
 | Blog | `blog`, `blog show` | [blog](https://docs.blazium.games/docs/cli/reference/blog) |
