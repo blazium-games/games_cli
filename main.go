@@ -41,6 +41,8 @@ page images. The website and MCP can view and delete these, but not upload.
 
 ` + authHelp + `
 
+` + savedLoginHelp + `
+
 Exit codes: 0 success, 1 usage or validation error, 2 API error, 3 network
 error (uploads retry first). With --json, the result (or error) is one JSON
 object on stdout and progress goes to stderr.
@@ -197,8 +199,10 @@ Set os, arch and channel in the file or pass --os, --arch and --channel.
 Flags take precedence. Omit channel from a shared file to require each person
 to choose a channel explicitly, for example --channel dev or --channel beta.
 
-With a personal upload key, pass --existing-test-build. The project owner must
-first create a native dev or beta build matching the app, version, type, OS,
+With a personal upload key, pass --existing-test-build. For an assigned class
+game, prepare the target under Manage upload devices after signing in.
+For other projects the project owner must prepare the target. Use a native
+dev or beta build matching the app, version, type, OS,
 architecture and channel. This option only uploads files to that target.
 It never lists, creates, changes or deletes builds. Omit symbols and store settings.
 
@@ -213,10 +217,11 @@ have not bought the game play it. --for-sale/--price-cents, --designations and -
 same choices the website's build row has. Leave them all out and the choice saved on the website is kept.
 A new platform that is not free, such as telegram, youtube or crazygames, needs the Grow plan.` + externalIDDoc + `
 An existing build is reused as is, so a different external_id is not sent; a warning
-says so.` + platformFlagHelp + "\n\n" + authHelp,
+says so.` + platformFlagHelp + "\n\n" + authHelp + "\n\n" + savedLoginHelp,
 	Example: `  chauffeur addfiles --asset addfiles.yml
   chauffeur addfiles --asset addfiles.yml --os linux --arch arm64 --channel beta
   chauffeur addfiles --asset addfiles.yml --existing-test-build --channel dev
+  chauffeur addfiles --asset addfiles.yml --existing-test-build --game my-game --channel beta
   chauffeur addfiles --asset addfiles.yml --symbols build/game.sym --json
   chauffeur addfiles --asset web.yml --os web --demo
   chauffeur addfiles --asset addfiles.yml --external-id v1.4.2+build.17`,
@@ -263,14 +268,17 @@ says so.` + platformFlagHelp + "\n\n" + authHelp,
 		if a.ExternalID, err = externalIDFromCmd(cmd, a.ExternalID); err != nil {
 			return err
 		}
-		client, err := deployClient(cmd)
-		if err != nil {
-			return err
-		}
 		follow, _ := cmd.Flags().GetBool("follow-symlinks")
 		existing, _ := cmd.Flags().GetBool("existing-test-build")
-		if existing && (strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN")) != "" || viper.GetString("game_uid") != "") {
-			return usageErrorf("--existing-test-build uses a personal key bound to one project. Omit bearer credentials and --game or BLAZIUM_GAME_UID")
+		// For a saved approval --game selects a local entry. Raw credentials
+		// are already project-bound and cannot take a second project selector.
+		if existing && (strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN")) != "" || os.Getenv("BLAZIUM_GAME_UID") != "" ||
+			(viper.GetString("game_uid") != "" && loginOtherCredentials(cmd))) {
+			return usageErrorf("--existing-test-build requires a personal key. Omit bearer credentials and BLAZIUM_GAME_UID. Use --game only with a saved upload login")
+		}
+		client, err := uploadClient(cmd)
+		if err != nil {
+			return err
 		}
 		return processFiles(client, config, follow, existing)
 	},
@@ -469,7 +477,7 @@ func init() {
 	pf.Bool("secret-stdin", false, "Read the deploy key secret from the first line of stdin")
 	pf.StringVarP(&apiURL, "url", "", defaultAPIURL, "API base URL (overrides BLAZIUM_API_URL)")
 	pf.String("upload", defaultUploadURL, "Upload service base URL (overrides BLAZIUM_UPLOAD_URL)")
-	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). Sent as X-Game-UID.")
+	pf.String("game", "", "Game UID for Bearer-authenticated deploys (overrides BLAZIUM_GAME_UID). For personal uploads use the same project UID or vanity with login, addfiles --existing-test-build and logout.")
 	pf.BoolVar(&jsonOutput, "json", false, "Print the result as one JSON object on stdout; progress goes to stderr")
 
 	viper.BindPFlag("access", pf.Lookup("access"))
@@ -507,7 +515,7 @@ func init() {
 	addfilesCmd.Flags().Int64("price-cents", 0, "Price of this build in cents")
 	addfilesCmd.Flags().String("designations", "", "Comma-separated store shelves and launch hosts this build is for, such as steam,discord")
 	addfilesCmd.Flags().Bool("embed-supported", false, "Allow this web build to be embedded on other sites")
-	addfilesCmd.Flags().Bool("existing-test-build", false, "Upload with a personal key to a native dev or beta build the owner already created")
+	addfilesCmd.Flags().Bool("existing-test-build", false, "Upload with a personal key to a prepared native dev or beta build")
 	addfilesCmd.Flags().Bool("follow-symlinks", false, "Upload symlink targets listed in the spec. Off by default")
 	addExternalIDFlag(addfilesCmd)
 	addAppFlags(addfilesCmd)
@@ -540,7 +548,8 @@ func init() {
 	lobbyCmd.AddCommand(lobbyPublishCmd, lobbyListCmd, lobbyStatusCmd, lobbySetCmd)
 	blogCmd.AddCommand(blogShowCmd)
 	rootCmd.AddCommand(buildCmd, addfilesCmd, symbolsCmd, mediaCmd, infoCmd, buildsCmd,
-		genbuildCmd, addchangelogCmd, setfilesCmd, gendocsCmd, lobbyCmd, sapiCmd, progressCmd, itemsCmd, mintKeyCmd, blogCmd, hostsCmd, saasCmd)
+		genbuildCmd, addchangelogCmd, setfilesCmd, gendocsCmd, lobbyCmd, sapiCmd, progressCmd, itemsCmd, mintKeyCmd, blogCmd, hostsCmd, saasCmd,
+		loginCmd, logoutCmd)
 }
 
 // initConfig reads in environment variables and config file if set
