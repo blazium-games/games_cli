@@ -39,7 +39,7 @@ func (f *classFixture) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // Exercise Cobra's inherited flags and the same output and error paths as main.
-func runClassFixture(t *testing.T, f *classFixture, env map[string]string, args ...string) (string, int) {
+func runClassFixture(t *testing.T, f http.RoundTripper, env map[string]string, args ...string) (string, int) {
 	t.Helper()
 	for _, k := range []string{"BLAZIUM_USER_TOKEN", "BLAZIUM_ACCESS_TOKEN", "BLAZIUM_SECRET_KEY", "BLAZIUM_BEARER_TOKEN", "BLAZIUM_GAME_UID", "BLAZIUM_API_URL", "BLAZIUM_UPLOAD_URL"} {
 		t.Setenv(k, "")
@@ -51,7 +51,7 @@ func runClassFixture(t *testing.T, f *classFixture, env map[string]string, args 
 	oldOut, oldErr, oldJSON := stdout, stderr, jsonOutput
 	defer func() { stdout, stderr, jsonOutput = oldOut, oldErr, oldJSON }()
 	var out, diag bytes.Buffer
-	stdout, stderr, jsonOutput = &out, &diag, wantsJSON(args)
+	stdout, stderr = &out, &diag
 	root := &cobra.Command{Use: "chauffeur", SilenceUsage: true, SilenceErrors: true}
 	pf := root.PersistentFlags()
 	pf.BoolVar(&jsonOutput, "json", false, "JSON")
@@ -63,6 +63,7 @@ func runClassFixture(t *testing.T, f *classFixture, env map[string]string, args 
 	root.SetOut(&out)
 	root.SetErr(&diag)
 	root.SetArgs(append([]string{"class"}, args...))
+	jsonOutput = wantsJSON(args)
 	err := root.Execute()
 	if err != nil {
 		reportCommandError(err)
@@ -249,7 +250,7 @@ func TestClassCommandDispatch(t *testing.T) {
 	for _, args := range [][]string{nil, {"--help"}} {
 		out, code := runClassFixture(t, f, nil, args...)
 		if code != exitOK || !strings.Contains(out, "chauffeur class [command]") ||
-			!strings.Contains(out, "list") || !strings.Contains(out, "status") {
+			!strings.Contains(out, "list") || !strings.Contains(out, "status") || !strings.Contains(out, "submit") {
 			t.Fatal("missing class help")
 		}
 	}
@@ -259,7 +260,7 @@ func TestClassCommandDispatch(t *testing.T) {
 	} {
 		out, code := runClassFixture(t, f, nil, args...)
 		if code != exitUsage {
-			t.Fatal("missing or unknown class operation returned success")
+			t.Fatal("incomplete or unknown class operation returned success")
 		}
 		if args[0] == "submit" && !strings.Contains(out, "Nothing was submitted") {
 			t.Fatal("missing hand-in guidance")

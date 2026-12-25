@@ -143,6 +143,22 @@ The list includes active classes you lead or teach. Status counts linked project
 
 `class pull` saves the newest build of every team, or the build each team handed in for one milestone, into one folder per team. It checks each file against its sha256 and keeps files that are already there. It skips web builds, which play in the browser. If a file is still being scanned or failed its scan, the command saves the rest and exits 2. Written hand-ins stay on the website. We record which files you download.
 
+## Review a student build
+
+Use your own student session in `BLAZIUM_USER_TOKEN`. Omit game credentials, game flags and custom service URLs. Get the class, assigned team project, milestone and uploaded build IDs from your course. The command applies to build-only milestones and native dev or beta builds.
+
+```text
+chauffeur class submit class_blue --project game_garden --milestone 6 --build build_first
+```
+
+Hand-ins may not be open yet. The command then says so and nothing is submitted.
+
+The first command only reviews the selection. Check every ID, file checksum, deadline and replacement notice. To accept the displayed notice and hand in that exact build, run the same command again with `--confirm` followed by the review revision. Add `--accept-late` only if the review says it will be late. Repeat the review if anything changes.
+
+Staff can review each version. The school keeps it with no end date, also after you delete your account. To have one deleted, ask your school. Handing in locks this build. Use a new build for later uploads. Follow your course rules and continue using your university's submission system unless instructed otherwise.
+
+Keep your receipt private. With `--json`, a review returns `submitted: false`. A successful hand-in returns `submitted: true` and a receipt. If the outcome is uncertain, check with course staff before trying again.
+
 ## Commands
 
 Every command and flag is documented in the [command reference](https://docs.blazium.games/docs/cli/reference). `chauffeur <command> --help` prints the same text, and `chauffeur gendocs --dir <folder>` writes it as Markdown from your binary.
