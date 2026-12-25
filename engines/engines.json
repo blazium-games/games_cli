@@ -1036,6 +1036,36 @@
   },
   {
     "engine": "blazium",
+    "version": "0.9.141",
+    "variant": "web_dlink_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.9.141",
+    "variant": "web_dlink_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.9.141",
+    "variant": "web_nothreads_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.9.141",
+    "variant": "web_release"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.9.141",
+    "variant": "web_nothreads"
+  },
+  {
+    "engine": "blazium",
+    "version": "0.9.141",
+    "variant": "web_threads"
+  },
+  {
+    "engine": "blazium",
     "version": "0.9.36",
     "variant": "web_dlink_nothreads_release"
   },
