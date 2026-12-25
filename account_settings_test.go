@@ -44,6 +44,7 @@ func runCLI(t *testing.T, env map[string]string, args ...string) (string, error)
 			f.Changed = false
 		}
 	}
+	pf.VisitAll(reset) // A test that does not use runCLI may have left --url set.
 	var out, errOut bytes.Buffer
 	oldOut, oldErr, oldDelay := stdout, stderr, retryDelay
 	stdout, stderr = &out, &errOut
