@@ -304,6 +304,9 @@ func uploadClient(cmd *cobra.Command) (*Client, error) {
 	}
 	entry, creds, err := loadUploadLogin(game)
 	if errors.Is(err, errNoUploadLogin) {
+		if existing, _ := cmd.Flags().GetBool("existing-test-build"); existing {
+			return nil, usageErrorf("no upload login is saved on this computer for --game %s. Run chauffeur login --game %s first, with the project written the same way", game, game)
+		}
 		return deployClient(cmd)
 	}
 	if err != nil {
@@ -505,6 +508,11 @@ func runUploadLogin(ctx context.Context, game, name string, browser bool) (*uplo
 	if err := validateLoginName(name); err != nil {
 		return nil, err
 	}
+	// The service hands out an approved key only once, so find out first that it
+	// can be saved.
+	if _, err := loginStoreDir(true); err != nil {
+		return nil, err
+	}
 	client := loginHTTPClient()
 	status, data, err := loginPost(ctx, client, loginStartPath, map[string]string{"game_id": game, "name": name}, "")
 	if err != nil {
@@ -547,7 +555,7 @@ func runUploadLogin(ctx context.Context, game, name string, browser bool) (*uplo
 			return nil, errLoginCanceled
 		}
 		if !loginNow().Before(deadline) {
-			return nil, usageErrorf("the code %s was not approved in time; nothing was saved. Run chauffeur login again", userCode)
+			return nil, usageErrorf("the code was not approved in time; nothing was saved. Run chauffeur login again")
 		}
 		status, data, err := loginPost(ctx, client, loginPollPath, map[string]string{"device_code": deviceCode}, deviceCode)
 		if err != nil {
@@ -586,7 +594,7 @@ func runUploadLogin(ctx context.Context, game, name string, browser bool) (*uplo
 				return nil, &apiError{Status: status, Message: "the server sent credentials for a login that is not approved; nothing was saved"}
 			}
 			if p.Status == "denied" {
-				return nil, &apiError{Status: status, Message: "the upload login was denied on blazium.games; nothing was saved"}
+				return nil, &apiError{Status: status, Message: "the upload login was denied, has expired, or your access to the project changed; nothing was saved. If you approved it, look under Manage upload devices and revoke a device you do not use. Then run chauffeur login again"}
 			}
 		case "approved":
 			return finishUploadLogin(game, name, &p)
@@ -628,7 +636,7 @@ func finishUploadLogin(game, name string, p *loginPollData) (*uploadLoginResult,
 		ExpiresAt: exp.UTC().Format(time.RFC3339),
 	}
 	if err := saveUploadLogin(entry, loginCreds{AccessToken: p.AccessToken, SecretKey: p.SecretKey}); err != nil {
-		return nil, fmt.Errorf("could not save the upload login: %w", err)
+		return nil, fmt.Errorf("could not save the upload login: %w. Its key still works on the server, so revoke this device under Manage upload devices", err)
 	}
 	return &uploadLoginResult{Game: game, GameID: entry.GameID, Name: name, ExpiresAt: entry.ExpiresAt}, nil
 }

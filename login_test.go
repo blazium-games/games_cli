@@ -474,7 +474,7 @@ func TestUploadLoginTimesOut(t *testing.T) {
 	f := &fakeLoginService{start: loginStartOK, poll: func(int) (int, string) { return http.StatusOK, loginPending() }}
 	f.install(t)
 	_, err := runUploadLogin(context.Background(), testLoginGame, loginDefaultName, false)
-	if err == nil || !strings.Contains(err.Error(), "not approved in time") || exitCode(err) != exitUsage {
+	if err == nil || !strings.Contains(err.Error(), "not approved in time") || strings.Contains(err.Error(), testUserCode) || exitCode(err) != exitUsage {
 		t.Fatalf("err = %v", err)
 	}
 	if f.polls != 119 {
@@ -1149,6 +1149,39 @@ func TestLoginStoreUnixPermissions(t *testing.T) {
 	}
 	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
 		t.Fatalf("file mode = %04o, want 0600", st.Mode().Perm())
+	}
+}
+
+// An approved key is handed out once. A store that cannot keep it must stop the
+// login before anybody approves a code.
+func TestUploadLoginChecksTheStoreFirst(t *testing.T) {
+	base := useLoginDir(t)
+	useLoginClock(t)
+	captureLoginOutput(t)
+	opened := useLoginBrowser(t, false)
+	if err := os.WriteFile(filepath.Join(base, loginStoreFolder), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeLoginService{start: loginStartOK, poll: func(int) (int, string) { return http.StatusOK, loginApproved() }}
+	f.install(t)
+	if _, err := runUploadLogin(context.Background(), testLoginGame, loginDefaultName, true); err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Fatalf("err = %v", err)
+	}
+	if f.starts != 0 || f.polls != 0 || len(*opened) != 0 {
+		t.Fatalf("starts = %d, polls = %d, opened = %v", f.starts, f.polls, *opened)
+	}
+}
+
+// Without a saved login, a test upload must point at chauffeur login and not
+// at the owner's deploy key.
+func TestExistingTestBuildWithoutSavedLogin(t *testing.T) {
+	useLoginDir(t)
+	useLoginClock(t)
+	captureLoginOutput(t)
+	cmd := loginTestCmd(t, nil, "--game", testLoginGame, "--existing-test-build")
+	c, err := uploadClient(cmd)
+	if c != nil || err == nil || exitCode(err) != exitUsage || !strings.Contains(err.Error(), "chauffeur login --game "+testLoginGame) || strings.Contains(err.Error(), "BLAZIUM_ACCESS_TOKEN") {
+		t.Fatalf("client = %v, err = %v", c != nil, err)
 	}
 }
 

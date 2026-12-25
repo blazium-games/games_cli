@@ -88,8 +88,6 @@ chauffeur logout --game game_123
 
 Use a separate operating system account on a shared lab computer. On Windows the login is protected with your user’s DPAPI key. On macOS and Linux the local file is readable only by its owner. Never put a key in your project, chat or version control.
 
-**Release dependency.** Deploy the upload approval page and its start and poll API endpoints before releasing this CLI. The upload service must support personal keys for existing native test builds.
-
 ## Deploy key
 
 Export the game's deploy key, then:
