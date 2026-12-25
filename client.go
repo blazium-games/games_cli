@@ -257,6 +257,11 @@ func (c *Client) GetJSON(endpoint string) (*APIResponse, error) {
 // DownloadFile writes rawURL to dest. The deploy key is sent only when the URL
 // is on the API host. A redirect to another host drops it.
 func (c *Client) DownloadFile(rawURL, dest string) error {
+	return c.downloadFile(rawURL, dest, maxDownloadBytes)
+}
+
+// downloadFile is DownloadFile for a file that may have at most limit bytes.
+func (c *Client) downloadFile(rawURL, dest string, limit int64) error {
 	resp, err := c.download(rawURL)
 	if err != nil {
 		return err
@@ -266,9 +271,9 @@ func (c *Client) DownloadFile(rawURL, dest string) error {
 	if err != nil {
 		return err
 	}
-	n, copyErr := io.Copy(f, io.LimitReader(resp.Body, maxDownloadBytes+1))
+	n, copyErr := io.Copy(f, io.LimitReader(resp.Body, limit+1))
 	closeErr := f.Close()
-	if copyErr != nil || closeErr != nil || n > maxDownloadBytes {
+	if copyErr != nil || closeErr != nil || n > limit {
 		os.Remove(dest)
 	}
 	if copyErr != nil {
@@ -277,8 +282,8 @@ func (c *Client) DownloadFile(rawURL, dest string) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	if n > maxDownloadBytes {
-		return fmt.Errorf("download is larger than 40 MB")
+	if n > limit {
+		return fmt.Errorf("download is larger than %s", sizeText(limit))
 	}
 	return nil
 }

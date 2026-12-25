@@ -244,18 +244,32 @@ func (q *question) ready(cmd *cobra.Command, action string) (*Client, map[string
 
 func newAnalyticsExportCmd() *cobra.Command {
 	q := &question{}
+	raw := &rawExportOpts{}
 	var out string
 	c := &cobra.Command{
-		Use: "export --metrics active_players --out players.csv", Args: cobra.NoArgs,
-		Short: "Save the answer of analytics query as a CSV",
-		Long: `Ask the same as chauffeur analytics query, and save the answer as a CSV with one row
-for each game, group and step. A number without a value is empty.
+		Use:   "export [--metrics active_players --out players.csv | --format jsonl.gz --out events.jsonl.gz]",
+		Args:  cobra.NoArgs,
+		Short: "Export query results as CSV or export raw analytics events (.jsonl.gz or .parquet)",
+		Long: `Export analytics data in two modes:
 
-Without --limit the file has every group. The file is replaced when it exists.
+1. Query CSV mode (pass --metrics or --in, and --out): asks the same as chauffeur analytics query
+   and saves the answer as a CSV with one row per game, group and step.
+2. Raw events mode (pass --raw, --format, --event, --build, --origin, --wait, --job, or --list):
+   queues an async job over chosen UTC dates within your plan's history (45 days Free, 1 year Grow,
+   5 years Scale) as compressed JSON Lines (.jsonl.gz) or Parquet (.parquet). IP addresses, device
+   fingerprints, and account IDs are removed; the per-game install_hash stays. Once exported, you
+   are responsible for exported copies, including handling player deletion requests.
 
 A deploy key cannot do this. Set BLAZIUM_BEARER_TOKEN to a developer login token
-or to an API key with the mcp:analytics.read scope.`,
+or to an API key with the mcp:analytics.read (or mcp:analytics.write for new raw exports) scope.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			hasQueryFlags := len(q.metrics) > 0 || q.in != ""
+			if raw.active(cmd, out) {
+				if hasQueryFlags {
+					return usageErrorf("do not mix --metrics/--in CSV query flags with raw event export flags")
+				}
+				return raw.run(cmd, q.from, q.to, out)
+			}
 			if out == "" {
 				return usageErrorf("name the file with --out, or use --out - to print it")
 			}
@@ -305,7 +319,8 @@ or to an API key with the mcp:analytics.read scope.`,
 		},
 	}
 	q.flags(c)
-	c.Flags().StringVar(&out, "out", "", "CSV file to write, or - to print it")
+	raw.flags(c)
+	c.Flags().StringVar(&out, "out", "", "Output file path (CSV for --metrics, or .jsonl.gz/.parquet for raw exports; - prints CSV)")
 	return c
 }
 
