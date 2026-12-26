@@ -160,7 +160,8 @@ func validatePlatform(osName, arch, channel string) (PlatformSpec, error) {
 }
 
 // requireWebPack checks the three fields a web zip must send to the upload service
-// against the embedded engines.json, before any zip or API call.
+// against the embedded engines.json, before any zip or API call. An unknown version of a
+// known engine and variant passes, because the service has the current list.
 func requireWebPack(osName, engine, version, variant string) error {
 	if osName != "web" {
 		return nil
@@ -172,6 +173,12 @@ func requireWebPack(osName, engine, version, variant string) error {
 		return usageErrorf("a web build needs web_engine (%s), web_version, and web_variant from the published catalog", webEngineList())
 	}
 	if !enginePublished(engine, version, variant) {
+		// This program's copy of the list ends with its own release. The upload
+		// service asks the player for the current one, so a newer version is its call.
+		if engineHasVariant(engine, variant) {
+			logf("This chauffeur does not know %s %s. The upload service checks it.\n", engine, version)
+			return nil
+		}
 		return usageErrorf("this engine version is not published for the web player: %s/%s/%s", engine, version, variant)
 	}
 	return nil
