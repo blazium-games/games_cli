@@ -135,9 +135,11 @@ func TestUploadSymbolsSendsBuildAndChecksum(t *testing.T) {
 	}
 }
 
-func TestCheckSymHeaderRejectsExtraFields(t *testing.T) {
-	p := writeSym(t, filepath.Join(t.TempDir(), "bad.sym"), "MODULE linux x86_64 ABCDEF0123456789 my game\n")
-	if err := checkSymHeader(p); err == nil {
-		t.Fatal("module name with a space accepted")
+func TestCheckSymHeaderModuleNames(t *testing.T) {
+	for name, ok := range map[string]bool{"my game": true, "My Game.pdb": true, "a/b": false, "a..b": false, "sp\u00e4\u00df": false} {
+		p := writeSym(t, filepath.Join(t.TempDir(), "x.sym"), "MODULE linux x86_64 ABCDEF0123456789 "+name+"\n")
+		if err := checkSymHeader(p); (err == nil) != ok {
+			t.Fatalf("%q: %v", name, err)
+		}
 	}
 }

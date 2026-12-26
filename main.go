@@ -496,7 +496,7 @@ func init() {
 	archUsage := "Arch: " + archHelp
 	channelUsage := "Channel: " + channelHelp
 	engineUsage := "Blazium/Godot engine version, like 4.3 or 4.3.0-beta.2"
-	symbolsUsage := "Breakpad symbols to upload for the build: a .sym file, a directory of .sym files, or a .zip"
+	symbolsUsage := "Debug symbols to upload for the build: a .sym, .pdb or .dSYM, an unstripped binary, a .zip of these, or a directory"
 
 	buildCmd.Flags().StringVarP(&assetFile, "asset", "", "", "Path to build.yml (required)")
 	buildCmd.Flags().String("os", "", osUsage+". Replaces the file's platforms")

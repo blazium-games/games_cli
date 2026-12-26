@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bufio"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,8 +12,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// These match games_upload's Breakpad MODULE line: exactly five fields,
-// a known os, a short arch, a hex debug id, and a single module name.
+// These match games_upload's Breakpad MODULE line: a known os, a short arch, a
+// hex debug id, and a module name. Spaces in the name count as underscores.
 var (
 	symbolModuleRe  = regexp.MustCompile(`^[A-Za-z0-9._+-]{1,255}$`)
 	symbolDebugIDRe = regexp.MustCompile(`^[A-F0-9]{8,64}$`)
@@ -30,15 +29,22 @@ type symbolUpload struct {
 	cleanup func()
 }
 
-// prepareSymbols turns a .sym file, a directory of .sym files, or a .zip into
-// a single file ready for /tool/upload/symbols, checked against the service limits.
+// prepareSymbols turns .sym files or debug files into a single file ready for
+// /tool/upload/symbols, checked against the service limits.
 func prepareSymbols(path string) (*symbolUpload, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil, usageErrorf("cannot read %s: %v", path, err)
 	}
 	if st.IsDir() {
-		return zipSymbolDir(path)
+		return prepareSymbolDir(path, path)
+	}
+	debug, err := debugFilesIn(path)
+	if err != nil {
+		return nil, usageErrorf("cannot use %s: %v", path, err)
+	}
+	if len(debug) > 0 {
+		return convertAndZip(path, nil, debug, true)
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".sym":
@@ -50,40 +56,93 @@ func prepareSymbols(path string) (*symbolUpload, error) {
 		}
 		return &symbolUpload{Path: path, Count: 1, Size: st.Size(), cleanup: func() {}}, nil
 	case ".zip":
+		dir, err := extractDebugZip(path)
+		if err != nil {
+			return nil, err
+		}
+		if dir != "" {
+			defer os.RemoveAll(dir)
+			return prepareSymbolDir(dir, path)
+		}
 		n, err := checkSymbolZip(path, st.Size())
 		if err != nil {
 			return nil, err
 		}
 		return &symbolUpload{Path: path, Count: n, Size: st.Size(), cleanup: func() {}}, nil
 	}
-	return nil, usageErrorf("%s must be a .sym file, a .zip of .sym files, or a directory", path)
+	return nil, usageErrorf("%s has no symbols; give %s", path, debugFormatsText)
 }
 
-// checkSymHeader requires the Breakpad "MODULE <os> <arch> <id> <name>" first line.
-// A module name with a space is more than five fields and is rejected, matching
-// the upload service.
-func checkSymHeader(path string) error {
+// prepareSymbolDir collects everything in dir. from is the path to name to the
+// developer.
+func prepareSymbolDir(dir, from string) (*symbolUpload, error) {
+	syms, debug, err := findSymbolFiles(dir)
+	if err != nil {
+		return nil, usageErrorf("cannot scan %s: %v", from, err)
+	}
+	n := len(syms) + len(debug)
+	if n == 0 {
+		return nil, usageErrorf("%s has no .sym files and no files with debug information", from)
+	}
+	if n > maxSymbolsPerUpload {
+		return nil, usageErrorf("%s has %d symbol and debug files; upload at most %d at a time", from, n, maxSymbolsPerUpload)
+	}
+	if len(debug) == 0 {
+		return zipSymbolFiles(from, syms)
+	}
+	return convertAndZip(from, syms, debug, n == 1)
+}
+
+func convertAndZip(from string, syms []string, debug []debugFile, strict bool) (*symbolUpload, error) {
+	converted, cleanup, err := convertDebugFiles(debug, strict)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanup()
+	files, err := dropDoubles(syms, converted)
+	if err != nil {
+		return nil, err
+	}
+	return zipSymbolFiles(from, files)
+}
+
+// symHeaderLine is the "MODULE <os> <arch> <id> <name>" line. Length is its size
+// in the file. The name is the rest of the line and may contain spaces.
+type symHeaderLine struct {
+	OS, Arch, DebugID, Module string
+	Length                    int
+}
+
+func readSymHeader(path string) (symHeaderLine, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return usageErrorf("cannot open %s: %v", path, err)
+		return symHeaderLine{}, usageErrorf("cannot open %s: %v", path, err)
 	}
 	defer f.Close()
 	line, _ := bufio.NewReader(io.LimitReader(f, 4096)).ReadString('\n')
-	parts := strings.Fields(strings.TrimSpace(line))
-	if len(parts) != 5 || parts[0] != "MODULE" {
-		return usageErrorf("%s is not a Breakpad symbol file (the first line must be MODULE <os> <arch> <id> <name>)", path)
+	parts := strings.SplitN(strings.TrimSpace(line), " ", 5)
+	if len(parts) != 5 || parts[0] != "MODULE" || strings.TrimSpace(parts[4]) == "" {
+		return symHeaderLine{}, usageErrorf("%s is not a Breakpad symbol file (the first line must be MODULE <os> <arch> <id> <name>)", path)
 	}
-	if !symbolOSes[strings.ToLower(parts[1])] {
-		return usageErrorf("%s has unsupported symbol os %q", path, parts[1])
+	return symHeaderLine{OS: parts[1], Arch: parts[2], DebugID: parts[3], Module: strings.TrimSpace(parts[4]), Length: len(line)}, nil
+}
+
+// checkSymHeader applies the rules of the upload service.
+func checkSymHeader(path string) error {
+	h, err := readSymHeader(path)
+	if err != nil {
+		return err
 	}
-	if !symbolArchRe.MatchString(strings.ToLower(parts[2])) {
+	if !symbolOSes[strings.ToLower(h.OS)] {
+		return usageErrorf("%s has unsupported symbol os %q", path, h.OS)
+	}
+	if !symbolArchRe.MatchString(strings.ToLower(h.Arch)) {
 		return usageErrorf("%s has an invalid symbol arch", path)
 	}
-	if !symbolDebugIDRe.MatchString(strings.ToUpper(parts[3])) {
+	if !symbolDebugIDRe.MatchString(strings.ToUpper(h.DebugID)) {
 		return usageErrorf("%s has an invalid debug id", path)
 	}
-	module := parts[4]
-	if !symbolModuleRe.MatchString(module) || strings.Contains(module, "..") {
+	if !symbolModuleRe.MatchString(strings.ReplaceAll(h.Module, " ", "_")) || strings.Contains(h.Module, "..") {
 		return usageErrorf("%s has an invalid module name", path)
 	}
 	return nil
@@ -121,43 +180,24 @@ func checkSymbolZip(path string, size int64) (int, error) {
 	return count, nil
 }
 
-func zipSymbolDir(dir string) (*symbolUpload, error) {
-	var files []string
+// zipSymbolFiles checks .sym files and packs them. from names their origin.
+func zipSymbolFiles(from string, files []string) (*symbolUpload, error) {
 	var total int64
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	for _, p := range files {
+		st, err := os.Stat(p)
 		if err != nil {
-			return err
+			return nil, usageErrorf("cannot read %s: %v", p, err)
 		}
-		if d.IsDir() || !strings.EqualFold(filepath.Ext(p), ".sym") {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		if info.Size() > maxSymbolFileBytes {
-			return usageErrorf("%s is %s; a symbol file can be at most 512 MB", p, sizeText(info.Size()))
+		if st.Size() > maxSymbolFileBytes {
+			return nil, usageErrorf("a symbol file of %s is %s; it can be at most 512 MB", from, sizeText(st.Size()))
 		}
 		if err := checkSymHeader(p); err != nil {
-			return err
-		}
-		total += info.Size()
-		files = append(files, p)
-		return nil
-	})
-	if err != nil {
-		if exitCode(err) == exitUsage {
 			return nil, err
 		}
-		return nil, usageErrorf("cannot scan %s: %v", dir, err)
+		total += st.Size()
 	}
-	switch {
-	case len(files) == 0:
-		return nil, usageErrorf("%s has no .sym files", dir)
-	case len(files) > maxSymbolsPerUpload:
-		return nil, usageErrorf("%s has %d .sym files; upload at most %d at a time", dir, len(files), maxSymbolsPerUpload)
-	case total > maxSymbolZipBytes:
-		return nil, usageErrorf("the .sym files in %s add up to %s; the limit is 2 GB", dir, sizeText(total))
+	if total > maxSymbolZipBytes {
+		return nil, usageErrorf("the .sym files of %s add up to %s; the limit is 2 GB", from, sizeText(total))
 	}
 	tmp, err := os.CreateTemp("", "chauffeur-symbols-*.zip")
 	if err != nil {
@@ -167,7 +207,7 @@ func zipSymbolDir(dir string) (*symbolUpload, error) {
 	cleanup := func() { os.Remove(tmp.Name()) }
 	if err := CreateZip(tmp.Name(), files); err != nil {
 		cleanup()
-		return nil, usageErrorf("cannot zip %s: %v", dir, err)
+		return nil, usageErrorf("cannot zip the symbols of %s: %v", from, err)
 	}
 	st, err := os.Stat(tmp.Name())
 	if err != nil {
@@ -183,8 +223,7 @@ func zipSymbolDir(dir string) (*symbolUpload, error) {
 
 // uploadSymbols sends Breakpad symbols for buildID and returns the service data.
 func uploadSymbols(c *Client, buildID, path string) (map[string]any, error) {
-	buildID = strings.ToLower(strings.TrimSpace(buildID))
-	if !validUID(buildID) {
+	if !validUID(strings.ToLower(strings.TrimSpace(buildID))) {
 		return nil, usageErrorf("--build-id must be a build uid (printed by chauffeur build)")
 	}
 	up, err := prepareSymbols(path)
@@ -192,6 +231,12 @@ func uploadSymbols(c *Client, buildID, path string) (map[string]any, error) {
 		return nil, err
 	}
 	defer up.cleanup()
+	return sendSymbols(c, buildID, up)
+}
+
+// sendSymbols uploads what prepareSymbols made ready.
+func sendSymbols(c *Client, buildID string, up *symbolUpload) (map[string]any, error) {
+	buildID = strings.ToLower(strings.TrimSpace(buildID))
 	sum, err := CalculateSHA256(up.Path)
 	if err != nil {
 		return nil, err
@@ -214,20 +259,30 @@ func uploadSymbols(c *Client, buildID, path string) (map[string]any, error) {
 }
 
 var symbolsCmd = &cobra.Command{
-	Use:   "symbols --build-id <build-id> <file.sym|symbols-dir|symbols.zip>",
-	Short: "Upload Breakpad symbols for a build",
-	Long: `Upload Breakpad .sym files so crash reports for a build are symbolicated.
+	Use:   "symbols --build-id <build-id> <file|directory>",
+	Short: "Upload debug symbols for a build",
+	Long: `Upload debug symbols, so crash reports of a build show function names and lines.
 
-The path can be one .sym file, a directory (searched recursively for .sym
-files, which are zipped for you), or a .zip of .sym files. Limits: 512 MB per
-.sym file, 200 files and 2 GB uncompressed per upload, 1 GB upload size. Every
-.sym file must start with a Breakpad MODULE line.
+The path can be:
+  - a Breakpad .sym file
+  - a Windows .pdb, a macOS or iOS .dSYM, or an unstripped Linux or Android
+    binary (also the separate debug file of one)
+  - a .zip of these, such as Android's native-debug-symbols.zip
+  - a directory, which is searched for all of them
+
+Everything except .sym is converted on this computer with Mozilla's dump_syms;
+only the finished .sym files are uploaded. Install it once with
+"cargo install dump_syms", or from https://github.com/mozilla/dump_syms/releases.
+
+Limits: 512 MB per .sym file, 200 files and 2 GB uncompressed per upload, 1 GB
+upload size.
 
 Symbols are private: only the game's developers can list or delete them, on
 the web or through MCP. Uploading is only possible here, with the game's
 deploy key (BLAZIUM_ACCESS_TOKEN and BLAZIUM_SECRET_KEY).`,
 	Example: `  chauffeur symbols --build-id 5f1c2d3e-0000-4000-8000-000000000000 build/game.sym
-  chauffeur symbols --build-id "$BLAZIUM_GAMES_BUILD_ID" build/symbols/`,
+  chauffeur symbols --build-id "$BLAZIUM_GAMES_BUILD_ID" build/symbols/
+  chauffeur symbols --build-id "$BLAZIUM_GAMES_BUILD_ID" "build/My Game.pdb"`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		buildID, _ := cmd.Flags().GetString("build-id")
@@ -251,4 +306,5 @@ deploy key (BLAZIUM_ACCESS_TOKEN and BLAZIUM_SECRET_KEY).`,
 func init() {
 	symbolsCmd.Flags().String("build-id", "", "Build uid the symbols belong to (required)")
 	_ = symbolsCmd.MarkFlagRequired("build-id")
+	symbolsCmd.Flags().StringVar(&dumpSymsPath, "dump-syms", "", "Path of dump_syms, when it is not on PATH")
 }

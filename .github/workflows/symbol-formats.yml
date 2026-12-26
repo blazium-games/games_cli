@@ -1,0 +1,92 @@
+name: Symbol formats
+
+# Real debug files, converted with the real dump_syms. Only when that code changes.
+on:
+  pull_request:
+    paths:
+      - "symbols*.go"
+      - "testdata/symbols/**"
+      - ".github/workflows/symbol-formats.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: symbol-formats-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DUMP_SYMS_URL: https://github.com/mozilla/dump_syms/releases/download/v2.3.9
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Download dump_syms
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "$env:DUMP_SYMS_URL/dump_syms-x86_64-pc-windows-msvc.zip" -OutFile "$env:RUNNER_TEMP/dump_syms.zip"
+          $sum = (Get-FileHash "$env:RUNNER_TEMP/dump_syms.zip" -Algorithm SHA256).Hash.ToLower()
+          if ($sum -ne "bdf48486220708808a3e00aec78856ee1cce096189d47a1e2cb1c635f93bacc7") { throw "dump_syms has the wrong checksum: $sum" }
+          Expand-Archive "$env:RUNNER_TEMP/dump_syms.zip" "$env:RUNNER_TEMP/dump_syms"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/dump_syms" -Recurse -Filter dump_syms.exe | Select-Object -First 1
+          "CHAUFFEUR_REAL_DUMP_SYMS=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: Compile with MSVC
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP/real"
+          Copy-Item testdata/symbols/tiny.c $out
+          @"
+          call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /O2 /Zi tiny.c /Fe:"My Game.exe" /link /DEBUG:FULL /PDB:"My Game.pdb" || exit /b 1
+          "@ | Set-Content -Encoding ascii "$out/compile.bat"
+          Push-Location $out
+          cmd /c compile.bat
+          if ($LASTEXITCODE) { throw "cl failed" }
+          Pop-Location
+          "CHAUFFEUR_REAL_DIR=$out" >> $env:GITHUB_ENV
+      - name: chauffeur symbols
+        shell: bash
+        env:
+          CHAUFFEUR_REAL_PROGRAM: My Game.exe
+          CHAUFFEUR_REAL_CASES: My Game.pdb=My Game.pdb
+        run: go test -count=1 -v -run TestSymbolsWithRealDumpSyms .
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Download dump_syms
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/dump_syms.tar.xz" "$DUMP_SYMS_URL/dump_syms-x86_64-unknown-linux-gnu.tar.xz"
+          echo "0fc852a86b00337407d9d423cc388a24c3b489ccaaedcf92623cad57af5ca8ad  $RUNNER_TEMP/dump_syms.tar.xz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/dump_syms"
+          tar -xJf "$RUNNER_TEMP/dump_syms.tar.xz" -C "$RUNNER_TEMP/dump_syms"
+          echo "CHAUFFEUR_REAL_DUMP_SYMS=$(find "$RUNNER_TEMP/dump_syms" -type f -name dump_syms | head -n 1)" >> "$GITHUB_ENV"
+      - name: Compile, and split the debug information off
+        run: |
+          mkdir "$RUNNER_TEMP/real" && cd "$RUNNER_TEMP/real"
+          gcc -g -O1 -Wl,--build-id "$GITHUB_WORKSPACE/testdata/symbols/tiny.c" -o "My Game.x86_64"
+          mkdir split zipped
+          objcopy --only-keep-debug "My Game.x86_64" "split/My Game.x86_64.debug"
+          strip "My Game.x86_64" -o stripped.x86_64
+          cp "My Game.x86_64" zipped/libgame.so
+          (cd zipped && zip -q ../native-debug-symbols.zip libgame.so)
+          echo "CHAUFFEUR_REAL_DIR=$RUNNER_TEMP/real" >> "$GITHUB_ENV"
+      - name: chauffeur symbols
+        env:
+          CHAUFFEUR_REAL_PROGRAM: My Game.x86_64
+          CHAUFFEUR_REAL_STRIPPED: stripped.x86_64
+          CHAUFFEUR_REAL_CASES: My Game.x86_64=My Game.x86_64|split/My Game.x86_64.debug=My Game.x86_64|split=My Game.x86_64|native-debug-symbols.zip=libgame.so
+        run: go test -count=1 -v -run TestSymbolsWithRealDumpSyms .

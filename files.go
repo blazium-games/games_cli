@@ -62,12 +62,13 @@ func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing
 	if err := scanWebPack(asset.WebEngine, filePaths, followSymlinks, allow, hostsUnreadable); err != nil {
 		return err
 	}
+	var symbols *symbolUpload
 	if asset.Symbols != "" {
-		up, err := prepareSymbols(asset.Symbols)
-		if err != nil {
+		var err error
+		if symbols, err = prepareSymbols(asset.Symbols); err != nil {
 			return err
 		}
-		up.cleanup()
+		defer symbols.cleanup()
 	}
 
 	tempZip, err := createUploadTemp()
@@ -134,8 +135,8 @@ func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing
 	} else {
 		result.ExternalID = resultExternalID(buildData, "")
 	}
-	if asset.Symbols != "" {
-		sym, err := uploadSymbols(client, buildID, asset.Symbols)
+	if symbols != nil {
+		sym, err := sendSymbols(client, buildID, symbols)
 		if err != nil {
 			return err
 		}
