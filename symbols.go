@@ -8,14 +8,15 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 )
 
 // These match games_upload's Breakpad MODULE line: a known os, a short arch, a
-// hex debug id, and a module name. Spaces in the name count as underscores.
+// hex debug id, and a module name.
 var (
-	symbolModuleRe  = regexp.MustCompile(`^[A-Za-z0-9._+-]{1,255}$`)
 	symbolDebugIDRe = regexp.MustCompile(`^[A-F0-9]{8,64}$`)
 	symbolArchRe    = regexp.MustCompile(`^[a-z0-9_]{1,16}$`)
 	symbolOSes      = map[string]bool{"windows": true, "linux": true, "mac": true, "ios": true, "android": true}
@@ -127,6 +128,21 @@ func readSymHeader(path string) (symHeaderLine, error) {
 	return symHeaderLine{OS: parts[1], Arch: parts[2], DebugID: parts[3], Module: strings.TrimSpace(parts[4]), Length: len(line)}, nil
 }
 
+// symbolModuleName reports whether s can be the module name of a symbol file.
+// An exported game carries its title, so spaces, brackets, quotes and letters
+// of any language are normal. games_service and games_upload have the same rule.
+func symbolModuleName(s string) bool {
+	if s == "" || s == "." || len(s) > 255 || !utf8.ValidString(s) || strings.TrimSpace(s) != s || strings.Contains(s, "..") {
+		return false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return false
+		}
+	}
+	return true
+}
+
 // checkSymHeader applies the rules of the upload service.
 func checkSymHeader(path string) error {
 	h, err := readSymHeader(path)
@@ -142,7 +158,7 @@ func checkSymHeader(path string) error {
 	if !symbolDebugIDRe.MatchString(strings.ToUpper(h.DebugID)) {
 		return usageErrorf("%s has an invalid debug id", path)
 	}
-	if !symbolModuleRe.MatchString(strings.ReplaceAll(h.Module, " ", "_")) || strings.Contains(h.Module, "..") {
+	if !symbolModuleName(h.Module) {
 		return usageErrorf("%s has an invalid module name", path)
 	}
 	return nil

@@ -136,7 +136,8 @@ func TestUploadSymbolsSendsBuildAndChecksum(t *testing.T) {
 }
 
 func TestCheckSymHeaderModuleNames(t *testing.T) {
-	for name, ok := range map[string]bool{"my game": true, "My Game.pdb": true, "a/b": false, "a..b": false, "sp\u00e4\u00df": false} {
+	for name, ok := range map[string]bool{"my game": true, "My Game.pdb": true, "a/b": false, "a..b": false, "sp\u00e4\u00df.exe": true,
+		"Game (Demo) [v2].exe": true, "Bob's Game.exe": true, "\u30b2\u30fc\u30e0.pdb": true, `a\b`: false, "a:b": false, "a\x01b": false, "\u202egame": false} {
 		p := writeSym(t, filepath.Join(t.TempDir(), "x.sym"), "MODULE linux x86_64 ABCDEF0123456789 "+name+"\n")
 		if err := checkSymHeader(p); (err == nil) != ok {
 			t.Fatalf("%q: %v", name, err)
