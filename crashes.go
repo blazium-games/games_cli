@@ -239,20 +239,28 @@ var crashGroupsCmd = &cobra.Command{
 has and when it was last seen.
 
 ` + crashAuthNote,
-	Example: "  chauffeur crashes groups\n  chauffeur crashes groups --json",
+	Example: "  chauffeur crashes groups\n  chauffeur crashes groups --sort count --status regressed --json",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c, err := deployClient(cmd)
 		if err != nil {
 			return err
 		}
-		resp, err := c.GetJSON("/tool/crash-groups")
+		path, err := crashGroupPath(cmd)
+		if err != nil {
+			return err
+		}
+		resp, err := c.GetJSON(path)
 		if err != nil {
 			return friendlyCrashError(err)
 		}
 		groups, _ := resp.Data["groups"].([]any)
+		if resp.Data == nil {
+			return fmt.Errorf("the service did not return a crash group page")
+		}
 		if jsonOutput {
-			return emit(map[string]any{"ok": true, "groups": groups})
+			resp.Data["ok"] = true
+			return emit(resp.Data)
 		}
 		if len(groups) == 0 {
 			logln("No crash groups.")
@@ -260,7 +268,10 @@ has and when it was last seen.
 		}
 		for _, g := range groups {
 			m, _ := g.(map[string]any)
-			logf("%s  %s  count=%s  last=%s\n", str(m["uid"]), str(m["title"]), str(m["count"]), str(m["last_seen"]))
+			logf("%s  %s  count=%s  last=%s  status=%s  sample=%s\n", str(m["uid"]), str(m["title"]), str(m["count"]), str(m["last_seen"]), str(m["status"]), str(m["sample_crash_id"]))
+		}
+		if next := str(resp.Data["next_page"]); next != "" {
+			logf("More: --page %s\n", next)
 		}
 		return nil
 	},
