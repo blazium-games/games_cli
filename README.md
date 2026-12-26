@@ -120,6 +120,8 @@ The deploy key that uploads builds also reads this game's crash reports, symbols
 
 ```bash
 chauffeur crashes pull --since 24h --dir ./crashes      # dump, log, stack trace and metadata per crash, plus index.json
+chauffeur crashes usage                                # daily limits, rejected reports and suggested fixes
+chauffeur crashes groups --sort count --status regressed  # see problems that came back
 chauffeur crashes stack <crash-id>                      # print a symbolicated stack trace
 chauffeur builds symbols pull <build-id> --dir ./symbols  # Breakpad layout for minidump_stackwalk
 chauffeur builds files pull <build-id> --dir ./builds   # checked against their sha256
