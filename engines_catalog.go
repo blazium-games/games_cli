@@ -42,6 +42,13 @@ func enginePublished(engine, version, variant string) bool {
 	return false
 }
 
+// engineHasVariant reports whether any version of the engine has this variant.
+func engineHasVariant(engine, variant string) bool {
+	return slices.ContainsFunc(publishedEngines(), func(e engineEntry) bool {
+		return strings.EqualFold(e.Engine, engine) && e.Variant == variant
+	})
+}
+
 func webEngineList() string {
 	seen := map[string]struct{}{}
 	var names []string

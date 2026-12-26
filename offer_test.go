@@ -26,6 +26,17 @@ func TestUploadSendsNoOfferUnlessAsked(t *testing.T) {
 	}
 }
 
+func TestNewerEngineIsLeftToTheUploadService(t *testing.T) {
+	if err := requireWebPack("web", "blazium", "99.0.1", "web_nothreads"); err != nil {
+		t.Fatalf("a newer engine was refused: %v", err)
+	}
+	for _, pack := range [][3]string{{"blazium", "99.0.1", "web_nothread"}, {"blazum", "99.0.1", "web_nothreads"}} {
+		if err := requireWebPack("web", pack[0], pack[1], pack[2]); err == nil {
+			t.Fatalf("a wrong name passed: %v", pack)
+		}
+	}
+}
+
 func TestWebPackAndExportTargetsAreSent(t *testing.T) {
 	if err := requireWebPack("web", "unity", "*", "webgl"); err != nil {
 		t.Fatal(err)
