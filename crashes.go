@@ -306,6 +306,31 @@ installation counts only if the player agreed to launch health.
 	},
 }
 
+var crashSummaryID = regexp.MustCompile(`^[A-Za-z0-9_+-]{1,80}$`)
+
+// Keep the same allowlist as get_crash(summary_only=true) in games_mcp.
+// Never pass through free text, nested metadata or new service fields.
+func crashSummary(report map[string]any, id string) (map[string]any, error) {
+	if report["id"] != id {
+		return nil, fmt.Errorf("the service did not return the requested crash")
+	}
+	summary := map[string]any{"id": id, "summary_only": true}
+	for _, key := range []string{"app_id", "build_id", "group_id"} {
+		if v, ok := report[key].(string); ok && crashSummaryID.MatchString(v) {
+			summary[key] = v
+		}
+	}
+	for _, key := range []string{"unregistered", "has_dump", "has_log", "has_stack", "symbolicated", "engine_symbols"} {
+		if flag, ok := report[key].(bool); ok {
+			summary[key] = flag
+		}
+	}
+	if modules, ok := report["missing_modules"].([]any); ok {
+		summary["missing_module_count"] = len(modules)
+	}
+	return summary, nil
+}
+
 var crashInstallsCmd = &cobra.Command{
 	Use:   "installs <group-id>",
 	Short: "List the installations that a crash group affects",
@@ -572,6 +597,9 @@ var crashGetCmd = &cobra.Command{
 	Long: `Show one crash report as JSON: build, platform, the player's message, the game's
 own metadata, any analysis, and whether a dump, log and stack trace exist.
 
+Use --summary-only to print just identifiers, file and symbol flags and the
+missing module count. The CLI filters the response locally before printing.
+
 ` + crashAuthNote,
 	Example: "  chauffeur crashes get 8d1f2c3e-0000-4000-8000-000000000000",
 	Args:    cobra.ExactArgs(1),
@@ -584,9 +612,23 @@ own metadata, any analysis, and whether a dump, log and stack trace exist.
 		if err != nil {
 			return err
 		}
+		summary, err := cmd.Flags().GetBool("summary-only")
+		if err != nil {
+			return err
+		}
 		resp, err := c.GetJSON("/tool/crashes/" + url.PathEscape(id))
 		if err != nil {
+			if summary {
+				// The service error may quote part of the original report.
+				return fmt.Errorf("could not read the crash summary; check the report ID and your access")
+			}
 			return friendlyCrashError(err)
+		}
+		if summary {
+			resp.Data, err = crashSummary(resp.Data, id)
+			if err != nil {
+				return err
+			}
 		}
 		if jsonOutput {
 			return emit(map[string]any{"ok": true, "crash": resp.Data})
@@ -1042,6 +1084,7 @@ func init() {
 	crashesCmd.Flags().Bool("all", false, "Follow the cursor until the list ends or --limit is reached")
 	crashesCmd.Flags().String("cursor", "", "Continue from the cursor a previous page printed as next")
 
+	crashGetCmd.Flags().Bool("summary-only", false, "Only print IDs, file and symbol flags and the missing module count")
 	crashStackCmd.Flags().String("out", "", "Save the stack trace to this file instead of printing it")
 
 	crashFlags(crashPullCmd)
