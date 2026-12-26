@@ -612,13 +612,17 @@ missing module count. The CLI filters the response locally before printing.
 		if err != nil {
 			return err
 		}
-		resp, err := c.GetJSON("/tool/crashes/" + url.PathEscape(id))
-		if err != nil {
-			return friendlyCrashError(err)
-		}
 		summary, err := cmd.Flags().GetBool("summary-only")
 		if err != nil {
 			return err
+		}
+		resp, err := c.GetJSON("/tool/crashes/" + url.PathEscape(id))
+		if err != nil {
+			if summary {
+				// The service error may quote part of the original report.
+				return fmt.Errorf("could not read the crash summary; check the report ID and your access")
+			}
+			return friendlyCrashError(err)
 		}
 		if summary {
 			resp.Data, err = crashSummary(resp.Data, id)

@@ -5,14 +5,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
 func TestCrashSummaryOutput(t *testing.T) {
 	report := map[string]any{"id": "one", "app_id": "game", "group_id": "a+b", "build_id": "private/path", "message": "private", "metadata": map[string]any{"user": "private"}, "missing_modules": []any{"private", "private"}, "has_dump": true, "has_log": false, "has_stack": "private", "future": "private"}
+	var refuse atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.RequestURI != "/api/v1/tool/crashes/one" || r.Header.Get("X-Secret-Key") != testSecret {
 			t.Error("unexpected request")
+		}
+		if refuse.Load() {
+			http.Error(w, "private detail", http.StatusForbidden)
+			return
 		}
 		okJSON(w, report)
 	}))
@@ -50,5 +56,9 @@ func TestCrashSummaryOutput(t *testing.T) {
 	report["id"] = "wrong"
 	if err := run(); err == nil || buf.Len() != 0 {
 		t.Fatal("expected mismatched response to fail closed")
+	}
+	refuse.Store(true)
+	if err := run(); err == nil || strings.Contains(err.Error(), "private") || buf.Len() != 0 {
+		t.Fatal("service error was exposed")
 	}
 }
