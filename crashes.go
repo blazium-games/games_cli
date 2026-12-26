@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -83,9 +84,13 @@ func friendlyCrashError(err error) error {
 }
 
 type crashFilter struct {
-	Group string
-	Build string
-	Since time.Time
+	Group   string
+	Build   string
+	Since   time.Time
+	Code    string
+	Install string
+	Scene   string
+	Country string
 }
 
 func (f crashFilter) query(limit int, cursor string) string {
@@ -95,6 +100,11 @@ func (f crashFilter) query(limit int, cursor string) string {
 	}
 	if f.Build != "" {
 		q.Set("build_id", f.Build)
+	}
+	for name, value := range map[string]string{"code": f.Code, "same_install_as": f.Install, "scene": f.Scene, "country": f.Country} {
+		if value != "" {
+			q.Set(name, value)
+		}
 	}
 	if !f.Since.IsZero() {
 		q.Set("since", f.Since.UTC().Format(time.RFC3339))
@@ -112,6 +122,10 @@ func crashFilterFrom(cmd *cobra.Command) (crashFilter, error) {
 	var f crashFilter
 	f.Group, _ = cmd.Flags().GetString("group")
 	f.Build, _ = cmd.Flags().GetString("build-id")
+	for name, value := range map[string]*string{"code": &f.Code, "same-install-as": &f.Install, "scene": &f.Scene, "country": &f.Country} {
+		text, _ := cmd.Flags().GetString(name)
+		*value = strings.TrimSpace(text)
+	}
 	f.Group = strings.TrimSpace(f.Group)
 	f.Build = strings.TrimSpace(f.Build)
 	if len(f.Build) > 64 {
@@ -155,6 +169,10 @@ func listCrashes(c *Client, f crashFilter, pageSize int, cursor string, all bool
 func crashFlags(cmd *cobra.Command) {
 	cmd.Flags().String("group", "", "Only crashes in this crash group id (see chauffeur crashes groups)")
 	cmd.Flags().String("build-id", "", "Only crashes from this build id")
+	cmd.Flags().String("code", "", "Only the crash with this support code, such as 3F9A-01BC, or this crash id")
+	cmd.Flags().String("same-install-as", "", "Only crashes from the installation that sent this crash id")
+	cmd.Flags().String("scene", "", "Only crashes in this scene")
+	cmd.Flags().String("country", "", "Only crashes from this country, such as DE")
 	cmd.Flags().String("since", "", "Only crashes newer than this: a duration such as 24h or 7d, or an RFC 3339 time")
 }
 
@@ -209,8 +227,12 @@ Pull what is new since a time with: chauffeur crashes pull --since 24h --dir ./c
 			return nil
 		}
 		for _, r := range rows {
-			logf("%s  %s  build=%s  %s/%s  group=%s  %s\n", str(r["id"]), str(r["timestamp"]), str(r["build_id"]),
-				str(r["os"]), str(r["arch"]), str(r["group_id"]), crashFileFlags(r))
+			scene := ""
+			if name := str(r["scene"]); name != "" {
+				scene = "  scene=" + name
+			}
+			logf("%s  %s  build=%s  %s/%s  group=%s  %s%s\n", str(r["id"]), str(r["timestamp"]), str(r["build_id"]),
+				str(r["os"]), str(r["arch"]), str(r["group_id"]), crashFileFlags(r), scene)
 		}
 		if next != "" {
 			logf("More: --cursor %s\n", next)
@@ -236,17 +258,20 @@ var crashGroupsCmd = &cobra.Command{
 	Use:   "groups",
 	Short: "List crash groups (crashes that share a signature)",
 	Long: `List crash groups: crashes that share a signature, with how many reports each
-has and when it was last seen.
+has, how many installations they came from, and when it was last seen. An
+installation counts only if the player agreed to launch health.
+
+--search looks in the title and the top lines of the stack.
 
 ` + crashAuthNote,
-	Example: "  chauffeur crashes groups\n  chauffeur crashes groups --sort count --status regressed --json",
+	Example: "  chauffeur crashes groups --search save --sort installs\n  chauffeur crashes groups --sort count --status regressed --json",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		c, err := deployClient(cmd)
+		path, err := crashGroupPath(cmd)
 		if err != nil {
 			return err
 		}
-		path, err := crashGroupPath(cmd)
+		c, err := deployClient(cmd)
 		if err != nil {
 			return err
 		}
@@ -268,7 +293,11 @@ has and when it was last seen.
 		}
 		for _, g := range groups {
 			m, _ := g.(map[string]any)
-			logf("%s  %s  count=%s  last=%s  status=%s  sample=%s\n", str(m["uid"]), str(m["title"]), str(m["count"]), str(m["last_seen"]), str(m["status"]), str(m["sample_crash_id"]))
+			installs := ""
+			if n, ok := m["installs"].(float64); ok && n > 0 {
+				installs = fmt.Sprintf("  installs=%.0f", n)
+			}
+			logf("%s  %s  count=%s%s  last=%s  status=%s  sample=%s\n", str(m["uid"]), str(m["title"]), str(m["count"]), installs, str(m["last_seen"]), str(m["status"]), str(m["sample_crash_id"]))
 		}
 		if next := str(resp.Data["next_page"]); next != "" {
 			logf("More: --page %s\n", next)
@@ -300,6 +329,266 @@ func crashSummary(report map[string]any, id string) (map[string]any, error) {
 		summary["missing_module_count"] = len(modules)
 	}
 	return summary, nil
+}
+
+var crashInstallsCmd = &cobra.Command{
+	Use:   "installs <group-id>",
+	Short: "List the installations that a crash group affects",
+	Long: `List the installations behind one crash group, the newest first: how many
+reports each sent, its version, system, graphics card and country.
+
+An installation is one copy of the game on one computer. It has no name and no
+id here, and it counts only if the player agreed to launch health. To list every
+report of one, use chauffeur crashes --same-install-as with its newest report.
+
+` + crashAuthNote,
+	Example: "  chauffeur crashes installs 5f0c1e7a-0000-4000-8000-000000000000\n  chauffeur crashes installs 5f0c1e7a-0000-4000-8000-000000000000 --page 2 --json",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := canonicalCrashID(args[0])
+		if err != nil {
+			return err
+		}
+		page, _ := cmd.Flags().GetInt("page")
+		if page < 1 {
+			return usageErrorf("--page starts at 1")
+		}
+		c, err := deployClient(cmd)
+		if err != nil {
+			return err
+		}
+		resp, err := c.GetJSON("/tool/crash-groups/" + url.PathEscape(id) + "/installs?limit=100&page=" + strconv.Itoa(page))
+		if err != nil {
+			return friendlyCrashError(err)
+		}
+		if jsonOutput {
+			out := map[string]any{"ok": true}
+			for k, v := range resp.Data {
+				out[k] = v
+			}
+			return emit(out)
+		}
+		rows, _ := resp.Data["installs"].([]any)
+		for _, r := range rows {
+			m, _ := r.(map[string]any)
+			logf("last=%s  reports=%s  version=%s  %s/%s  gpu=%s  country=%s  newest=%s\n", str(m["last_seen"]), str(m["reports"]), str(m["app_version"]),
+				str(m["os"]), str(m["arch"]), str(m["gpu"]), str(m["country"]), str(m["newest_report_id"]))
+		}
+		logf("%s installation(s). %s report(s) do not name one.\n", str(resp.Data["total"]), str(resp.Data["reports_without_install"]))
+		if next := str(resp.Data["next_page"]); next != "" {
+			logf("More: --page %s\n", next)
+		}
+		return nil
+	},
+}
+
+var playSessionsCmd = &cobra.Command{
+	Use:   "sessions [session-id]",
+	Short: "List the runs of the game, or show one from start to end",
+	Long: `Without an id, list the runs of the game, newest first, and the share of them
+that did not crash. A run ends clean, crashed, frozen, or lost when the game
+stopped without a word, for example after a power cut.
+
+With the session_id of a crash, show everything that happened in that run in
+order: launch events, game events, crashes and bug reports.
+
+Only players who agreed to a record of play sessions are counted. A session
+never says who played.
+
+` + crashAuthNote,
+	Example: "  chauffeur crashes sessions --ending lost --since 7d\n  chauffeur crashes sessions 0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+	Args:    cobra.MaximumNArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		path := "/tool/sessions"
+		if len(args) == 1 {
+			id, err := canonicalCrashID(args[0])
+			if err != nil {
+				return err
+			}
+			path += "/" + url.PathEscape(id)
+		} else {
+			q := url.Values{"limit": {"100"}}
+			for flag, name := range map[string]string{"ending": "ending", "build-id": "build_id", "version": "version", "platform": "platform"} {
+				if value, _ := cmd.Flags().GetString(flag); strings.TrimSpace(value) != "" {
+					q.Set(name, strings.TrimSpace(value))
+				}
+			}
+			raw, _ := cmd.Flags().GetString("since")
+			since, err := parseSince(raw, time.Now())
+			if err != nil {
+				return err
+			}
+			if !since.IsZero() {
+				q.Set("since", since.UTC().Format(time.RFC3339))
+			}
+			page, _ := cmd.Flags().GetInt("page")
+			if page < 1 {
+				return usageErrorf("--page starts at 1")
+			}
+			q.Set("page", strconv.Itoa(page))
+			path += "?" + q.Encode()
+		}
+		c, err := deployClient(cmd)
+		if err != nil {
+			return err
+		}
+		resp, err := c.GetJSON(path)
+		if err != nil {
+			return friendlyCrashError(err)
+		}
+		if jsonOutput {
+			out := map[string]any{"ok": true}
+			for k, v := range resp.Data {
+				out[k] = v
+			}
+			return emit(out)
+		}
+		if len(args) == 1 {
+			printPlaySession(resp.Data)
+			return nil
+		}
+		rows, _ := resp.Data["sessions"].([]any)
+		for _, r := range rows {
+			m, _ := r.(map[string]any)
+			logln(playSessionLine(m))
+		}
+		logf("%s session(s).", str(resp.Data["total"]))
+		if share, ok := resp.Data["crash_free"].(float64); ok {
+			// Rounded down, so that one crash never reads as 100%.
+			logf(" %.1f%% of the ended ones did not crash.", math.Floor(share*1000)/10)
+		}
+		logln("")
+		if recording, ok := resp.Data["recording"].(bool); ok && !recording {
+			logln("Blazium does not record play sessions at the moment.")
+		}
+		if next := str(resp.Data["next_page"]); next != "" {
+			logf("More: --page %s\n", next)
+		}
+		return nil
+	},
+}
+
+func playSessionLine(m map[string]any) string {
+	return fmt.Sprintf("%s  %s  %s  %ss  version=%s  %s/%s  scene=%s  crashes=%s  errors=%s", str(m["id"]), str(m["started_at"]), str(m["ending"]), str(m["seconds"]),
+		str(m["app_version"]), str(m["platform"]), str(m["arch"]), str(m["scene"]), str(m["crashes"]), str(m["errors"]))
+}
+
+func printPlaySession(data map[string]any) {
+	session, _ := data["session"].(map[string]any)
+	logln(playSessionLine(session))
+	steps, _ := data["timeline"].([]any)
+	for _, s := range steps {
+		m, _ := s.(map[string]any)
+		line := fmt.Sprintf("  %s  %s", str(m["at"]), str(m["kind"]))
+		for _, key := range []string{"name", "title", "report_id"} {
+			if text := str(m[key]); text != "" {
+				line += "  " + text
+			}
+		}
+		logln(line)
+	}
+	if cut, _ := data["timeline_cut"].(bool); cut {
+		logln("  Only the first 500 events are listed.")
+	}
+}
+
+var crashOverviewCmd = &cobra.Command{
+	Use:   "overview",
+	Short: "Compare the crashes of the last days with the days before",
+	Long: `Show the crashes of players in the last 7, 14 or 30 UTC days against the same number
+of days before, with the largest, the newest and the returned crash groups.
+
+` + crashAuthNote,
+	Example: "  chauffeur crashes overview\n  chauffeur crashes overview --days 30 --build-id 8d1f...\n  chauffeur crashes overview --json",
+	Args:    cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		days, _ := cmd.Flags().GetInt("days")
+		if days != 7 && days != 14 && days != 30 {
+			return usageErrorf("--days is 7, 14 or 30")
+		}
+		q := url.Values{"days": {strconv.Itoa(days)}}
+		if build, _ := cmd.Flags().GetString("build-id"); strings.TrimSpace(build) != "" {
+			q.Set("build_id", strings.TrimSpace(build))
+		}
+		c, err := deployClient(cmd)
+		if err != nil {
+			return err
+		}
+		resp, err := c.GetJSON("/tool/crash-overview?" + q.Encode())
+		if err != nil {
+			return friendlyCrashError(err)
+		}
+		if jsonOutput {
+			out := map[string]any{"ok": true}
+			for k, v := range resp.Data {
+				out[k] = v
+			}
+			return emit(out)
+		}
+		now, _ := resp.Data["totals"].(map[string]any)
+		before, compared := resp.Data["before"].(map[string]any)
+		for _, row := range [][2]string{{"reports", "Crashes"}, {"installs", "Installations"}, {"problems", "Crash groups"}, {"new_problems", "New groups"}} {
+			line := fmt.Sprintf("%-14s %s", row[1], str(now[row[0]]))
+			if compared {
+				line += "  before " + str(before[row[0]])
+			}
+			logln(line)
+		}
+		if !compared {
+			logln("No comparison: the project or its plan's history does not reach that far back.")
+		}
+		for _, row := range [][2]string{{"top", "Largest"}, {"new", "New"}, {"returned", "Came back"}} {
+			groups, _ := resp.Data[row[0]].([]any)
+			for _, g := range groups {
+				m, _ := g.(map[string]any)
+				logf("%-10s %s  count=%s  %s\n", row[1], str(m["uid"]), str(m["count"]), str(m["title"]))
+			}
+		}
+		return nil
+	},
+}
+
+var crashSetupCmd = &cobra.Command{
+	Use:   "setup",
+	Short: "Check which parts of crash reporting have worked",
+	Long: `Show when the last build, launch, setup test, crash, dump, symbol file and readable
+stack of the game arrived, and which reports were refused in the last week.
+
+` + crashAuthNote,
+	Example: "  chauffeur crashes setup\n  chauffeur crashes setup --json",
+	Args:    cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c, err := deployClient(cmd)
+		if err != nil {
+			return err
+		}
+		resp, err := c.GetJSON("/tool/crash-setup")
+		if err != nil {
+			return friendlyCrashError(err)
+		}
+		if jsonOutput {
+			out := map[string]any{"ok": true}
+			for k, v := range resp.Data {
+				out[k] = v
+			}
+			return emit(out)
+		}
+		steps, _ := resp.Data["steps"].([]any)
+		for _, s := range steps {
+			m, _ := s.(map[string]any)
+			at := str(m["at"])
+			if at == "" {
+				at = "not yet"
+			}
+			logf("%-8s %s\n", str(m["step"]), at)
+		}
+		refusals, _ := resp.Data["refusals"].([]any)
+		for _, r := range refusals {
+			m, _ := r.(map[string]any)
+			logf("Refused %s time(s), last on %s: %s %s\n", str(m["count"]), str(m["last_day"]), str(m["message"]), str(m["fix"]))
+		}
+		return nil
+	},
 }
 
 var crashGetCmd = &cobra.Command{
@@ -689,7 +978,8 @@ skipped and fetched by the next run. Downloads are streamed to disk, resumed
 after a dropped connection and checked before they replace anything. One failed
 crash does not stop the others; the command exits 2 when any failed.
 
-Without an id, name what to pull: --since, --build-id, --group or --limit.
+Without an id, name what to pull with a filter such as --since, --build-id,
+--group, --code or --scene, or with --limit.
 
 ` + crashAuthNote,
 	Example: `  chauffeur crashes pull 8d1f2c3e-0000-4000-8000-000000000000 --dir ./crashes
@@ -716,8 +1006,8 @@ Without an id, name what to pull: --since, --build-id, --group or --limit.
 				return err
 			}
 			ids = []string{id}
-		} else if f.Since.IsZero() && f.Build == "" && f.Group == "" && !cmd.Flags().Changed("limit") {
-			return usageErrorf("name what to pull: a crash id, or --since, --build-id, --group or --limit")
+		} else if f == (crashFilter{}) && !cmd.Flags().Changed("limit") {
+			return usageErrorf("name what to pull: a crash id, or --since, --build-id, --group, --code, --same-install-as, --scene, --country or --limit")
 		}
 		if limit < 1 || limit > 100000 {
 			return usageErrorf("--limit must be 1-100000")
@@ -799,7 +1089,18 @@ func init() {
 	crashPullCmd.Flags().Int("limit", 100000, "Most crashes to pull (1-100000)")
 	addDownloadFlags(crashPullCmd)
 
-	crashesCmd.AddCommand(newCrashTestCmd(), crashGroupsCmd, crashGetCmd, crashStackCmd,
+	crashInstallsCmd.Flags().Int("page", 1, "Page to show, 100 installations each")
+
+	crashOverviewCmd.Flags().Int("days", 7, "Days to add up: 7, 14 or 30")
+	crashOverviewCmd.Flags().String("build-id", "", "Only crashes of this build")
+	playSessionsCmd.Flags().String("ending", "", "Only runs that ended this way: running, clean, crashed, frozen or lost")
+	playSessionsCmd.Flags().String("build-id", "", "Only runs of this build")
+	playSessionsCmd.Flags().String("version", "", "Only runs of this version")
+	playSessionsCmd.Flags().String("platform", "", "Only runs on this system, such as windows")
+	playSessionsCmd.Flags().String("since", "", "Only runs that started since a duration ago (90m, 24h, 7d) or an RFC 3339 time")
+	playSessionsCmd.Flags().Int("page", 1, "Page to show, 100 runs each")
+
+	crashesCmd.AddCommand(newCrashTestCmd(), crashOverviewCmd, crashSetupCmd, crashGroupsCmd, playSessionsCmd, crashInstallsCmd, crashGetCmd, crashStackCmd,
 		crashFileCmd("dump", "minidump"), crashFileCmd("log", "log"), crashPullCmd)
 	rootCmd.AddCommand(crashesCmd)
 }

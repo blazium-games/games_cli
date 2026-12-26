@@ -186,7 +186,7 @@ Every command and flag is documented in the [command reference](https://docs.bla
 | Symbols | `symbols` | [symbols](https://docs.blazium.games/docs/cli/reference/symbols) |
 | Store images | `media list`, `cover`, `thumbnail`, `add`, `delete`, `move`, `order`, `pull` | [media](https://docs.blazium.games/docs/cli/reference/media) |
 | Game info | `info`, `builds list`, `builds files`, `builds files pull`, `builds symbols`, `builds symbols pull` | [game-info](https://docs.blazium.games/docs/cli/reference/game-info) |
-| Crashes | `crashes`, `crashes test`, `crashes groups`, `get`, `stack`, `dump`, `log`, `pull` | [crashes](https://docs.blazium.games/docs/cli/reference/crashes) |
+| Crashes | `crashes`, `crashes test`, `crashes overview`, `setup`, `usage`, `groups`, `installs`, `sessions`, `get`, `stack`, `dump`, `log`, `pull` | [crashes](https://docs.blazium.games/docs/cli/reference/crashes) |
 | Health and performance | `health`, `errors`, `metrics`, `metrics query`, `metrics compare`, `metrics worst` | [health-and-performance](https://docs.blazium.games/docs/cli/reference/health-and-performance) |
 | Bugs and events | `bugs`, `bugs screenshot`, `bugs log`, `bugs pull` (`--with-crash`), `events list`, `events tail` | [bugs-and-events](https://docs.blazium.games/docs/cli/reference/bugs-and-events) |
 | Scripted lobbies | `lobby publish`, `list`, `status`, `set`, `analytics`, `audit` | [lobby](https://docs.blazium.games/docs/cli/reference/lobby) |

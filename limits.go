@@ -40,6 +40,7 @@ const (
 	maxSymbolUploadBytes = 1 << 30
 	maxSymbolZipBytes    = 2 << 30
 	maxSymbolsPerUpload  = 200
+	maxDebugZipBytes     = 16 << 30 // unpacked debug files, which stay on this computer
 )
 
 // imageSlot mirrors one games_service upload slot. Wide slots are 16:9
