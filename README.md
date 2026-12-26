@@ -119,6 +119,7 @@ The server still returns a generated `build_id` for symbols and per-build report
 The deploy key that uploads builds also reads this game's crash reports, symbols and build files, so a CI job can pull them down:
 
 ```bash
+chauffeur crashes test --app-id GAME_UID --build-id BUILD_UID  # sends one setup marker without files or a deploy key
 chauffeur crashes pull --since 24h --dir ./crashes      # dump, log, stack trace and metadata per crash, plus index.json
 chauffeur crashes stack <crash-id>                      # print a symbolicated stack trace
 chauffeur builds symbols pull <build-id> --dir ./symbols  # Breakpad layout for minidump_stackwalk
@@ -183,7 +184,7 @@ Every command and flag is documented in the [command reference](https://docs.bla
 | Symbols | `symbols` | [symbols](https://docs.blazium.games/docs/cli/reference/symbols) |
 | Store images | `media list`, `cover`, `thumbnail`, `add`, `delete`, `move`, `order`, `pull` | [media](https://docs.blazium.games/docs/cli/reference/media) |
 | Game info | `info`, `builds list`, `builds files`, `builds files pull`, `builds symbols`, `builds symbols pull` | [game-info](https://docs.blazium.games/docs/cli/reference/game-info) |
-| Crashes | `crashes`, `crashes groups`, `get`, `stack`, `dump`, `log`, `pull` | [crashes](https://docs.blazium.games/docs/cli/reference/crashes) |
+| Crashes | `crashes`, `crashes test`, `crashes groups`, `get`, `stack`, `dump`, `log`, `pull` | [crashes](https://docs.blazium.games/docs/cli/reference/crashes) |
 | Health and performance | `health`, `errors`, `metrics`, `metrics query`, `metrics compare`, `metrics worst` | [health-and-performance](https://docs.blazium.games/docs/cli/reference/health-and-performance) |
 | Bugs and events | `bugs`, `bugs screenshot`, `bugs log`, `bugs pull` (`--with-crash`), `events list`, `events tail` | [bugs-and-events](https://docs.blazium.games/docs/cli/reference/bugs-and-events) |
 | Scripted lobbies | `lobby publish`, `list`, `status`, `set`, `analytics`, `audit` | [lobby](https://docs.blazium.games/docs/cli/reference/lobby) |
