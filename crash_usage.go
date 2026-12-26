@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -60,10 +61,10 @@ func crashGroupPath(cmd *cobra.Command) (string, error) {
 	sortBy, _ := cmd.Flags().GetString("sort")
 	switch sortBy {
 	case "last_seen":
-	case "first_seen", "count":
+	case "first_seen", "count", "installs":
 		q.Set("sort", sortBy)
 	default:
-		return "", usageErrorf("--sort must be last_seen, first_seen or count")
+		return "", usageErrorf("--sort must be last_seen, first_seen, count or installs")
 	}
 	status, _ := cmd.Flags().GetString("status")
 	switch status {
@@ -80,6 +81,11 @@ func crashGroupPath(cmd *cobra.Command) (string, error) {
 	if page > 1 {
 		q.Set("page", strconv.Itoa(page))
 	}
+	for flag, name := range map[string]string{"search": "q", "build-id": "build_id"} {
+		if value, _ := cmd.Flags().GetString(flag); strings.TrimSpace(value) != "" {
+			q.Set(name, strings.TrimSpace(value))
+		}
+	}
 	if len(q) == 0 {
 		return "/tool/crash-groups", nil
 	}
@@ -88,7 +94,9 @@ func crashGroupPath(cmd *cobra.Command) (string, error) {
 
 func init() {
 	crashesCmd.AddCommand(crashUsageCmd)
-	crashGroupsCmd.Flags().String("sort", "last_seen", "Order by last_seen, first_seen or count")
+	crashGroupsCmd.Flags().String("sort", "last_seen", "Order by last_seen, first_seen, count or installs")
 	crashGroupsCmd.Flags().String("status", "", "Only open, regressed, fixed or ignored problems")
+	crashGroupsCmd.Flags().String("search", "", "Only groups with this text in the title or the top lines of the stack")
+	crashGroupsCmd.Flags().String("build-id", "", "Only groups with reports of this build")
 	crashGroupsCmd.Flags().Int("page", 1, "Page of results, starting at 1")
 }
