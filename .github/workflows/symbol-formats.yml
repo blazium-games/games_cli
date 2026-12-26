@@ -90,3 +90,40 @@ jobs:
           CHAUFFEUR_REAL_STRIPPED: stripped.x86_64
           CHAUFFEUR_REAL_CASES: My Game.x86_64=My Game.x86_64|split/My Game.x86_64.debug=My Game.x86_64|split=My Game.x86_64|native-debug-symbols.zip=libgame.so
         run: go test -count=1 -v -run TestSymbolsWithRealDumpSyms .
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - name: Download dump_syms
+        run: |
+          case "$(uname -m)" in
+            arm64) arch=aarch64; sha=4945b7e5de0d7ad403822635f0fb912b69990fc412741ff2b7b512e168c40a32 ;;
+            x86_64) arch=x86_64; sha=e255caf99e403b31613c756babcead8463f6e600c1a9e1e5531fbe27a7e29cf2 ;;
+            *) exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          curl --retry 3 -fsSL -o dump_syms.tar.xz "$DUMP_SYMS_URL/dump_syms-$arch-apple-darwin.tar.xz"
+          echo "$sha  dump_syms.tar.xz" | shasum -a 256 -c -
+          mkdir tools
+          tar -xJf dump_syms.tar.xz -C tools
+          tool=$(find "$PWD/tools" -type f -name dump_syms -print | head -n 1)
+          test -x "$tool"
+          echo "CHAUFFEUR_REAL_DUMP_SYMS=$tool" >> "$GITHUB_ENV"
+      - name: Build a Mach-O executable and its dSYM bundle
+        run: |
+          mkdir "$RUNNER_TEMP/real" && cd "$RUNNER_TEMP/real"
+          xcrun clang -arch x86_64 -g -O1 -c "$GITHUB_WORKSPACE/testdata/symbols/tiny.c" -o tiny.o
+          xcrun clang -arch x86_64 tiny.o -o "My Game"
+          xcrun dsymutil "My Game"
+          zip -qr symbols.zip "My Game.dSYM"
+          echo "CHAUFFEUR_REAL_DIR=$PWD" >> "$GITHUB_ENV"
+      - name: Check the bundle and ZIP against the executable
+        env:
+          CHAUFFEUR_REAL_PROGRAM: My Game
+          CHAUFFEUR_REAL_CASES: My Game.dSYM=My Game|symbols.zip=My Game
+        run: go test -count=1 -v -run TestSymbolsWithRealDumpSyms .
