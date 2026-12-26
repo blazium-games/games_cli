@@ -105,7 +105,7 @@ func friendlySymbolError(err error) error {
 // listing cannot name a path outside dir.
 func symbolDest(dir string, s symbolRow) (string, error) {
 	debug := strings.ToUpper(s.DebugID)
-	if !symbolModuleRe.MatchString(s.Module) || !safeFileName(s.Module) || !symbolDebugIDRe.MatchString(debug) {
+	if !symbolModuleName(s.Module) || !safeFileName(s.Module) || !symbolDebugIDRe.MatchString(debug) {
 		return "", fmt.Errorf("symbol %s has a module or debug id the CLI will not write to disk", s.UID)
 	}
 	name := strings.TrimSuffix(s.Module, ".pdb") + ".sym"

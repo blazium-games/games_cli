@@ -368,7 +368,7 @@ func unzipDebugFiles(zipPath string, entries []*zip.File, dir string) error {
 	for i, e := range entries {
 		// Only the last part of the name is used, inside a folder of our own.
 		name := path.Base(strings.ReplaceAll(e.Name, `\`, "/"))
-		if !symbolModuleRe.MatchString(strings.ReplaceAll(name, " ", "_")) || strings.Contains(name, "..") {
+		if !symbolModuleName(name) {
 			return usageErrorf("%s has a file with an unusable name: %q", zipPath, e.Name)
 		}
 		sub := filepath.Join(dir, strconv.Itoa(i))
