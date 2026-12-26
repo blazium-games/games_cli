@@ -43,12 +43,13 @@ func ProcessBuild(client *Client, config *ParsedConfig) error {
 	if asset.Symbols != "" && len(platforms) != 1 {
 		return usageErrorf("symbols belong to one build: use a single platform (--os/--arch) with --symbols, or run chauffeur symbols per build_id")
 	}
+	var symbols *symbolUpload
 	if asset.Symbols != "" {
-		up, err := prepareSymbols(asset.Symbols)
-		if err != nil {
+		var err error
+		if symbols, err = prepareSymbols(asset.Symbols); err != nil {
 			return err
 		}
-		up.cleanup()
+		defer symbols.cleanup()
 	}
 	for _, img := range buildImages(asset.Media, asset.Images) {
 		if err := checkImage(img.path, img.slot); err != nil {
@@ -112,8 +113,8 @@ func ProcessBuild(client *Client, config *ParsedConfig) error {
 			ExternalID: resultExternalID(resp.Data, asset.ExternalID)})
 	}
 
-	if asset.Symbols != "" {
-		data, err := uploadSymbols(client, results[0].BuildID, asset.Symbols)
+	if symbols != nil {
+		data, err := sendSymbols(client, results[0].BuildID, symbols)
 		if err != nil {
 			return err
 		}
