@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -120,7 +121,30 @@ func (f *fakeCrashService) serve(w http.ResponseWriter, r *http.Request) {
 			okJSON(w, map[string]any{"kind": kind, "url": f.files.URL + "/" + parts[0] + ext, "expires_in": 3600})
 		}
 	case p == "/crash-groups":
-		okJSON(w, map[string]any{"groups": []any{map[string]any{"uid": "g1", "title": "NullRef", "count": 3, "last_seen": "2026-11-30T00:00:00Z"}}})
+		f.pages = append(f.pages, "groups?"+r.URL.RawQuery)
+		okJSON(w, map[string]any{"groups": []any{map[string]any{"uid": "g1", "title": "NullRef", "count": 3, "installs": 2, "last_seen": "2026-11-30T00:00:00Z"}}})
+	case p == "/crash-groups/g1/installs":
+		f.pages = append(f.pages, r.URL.RawQuery)
+		okJSON(w, map[string]any{"installs": []any{map[string]any{"reports": 2, "last_seen": "2026-11-30T00:00:00Z", "newest_report_id": "c1", "app_version": "1.0",
+			"os": "windows", "arch": "x86_64", "gpu": "GPU \x1b[31m1", "country": "DE"}}, "total": 101, "reports_without_install": 1, "next_page": 2})
+	case p == "/crash-overview":
+		f.pages = append(f.pages, "overview?"+r.URL.RawQuery)
+		okJSON(w, map[string]any{"totals": map[string]any{"reports": 17, "installs": 12, "problems": 3, "new_problems": 1}, "before": nil,
+			"top": []any{map[string]any{"uid": "g1", "count": 9, "title": "Null \x1b[31mRef"}}, "new": []any{}, "returned": []any{}})
+	case p == "/crash-setup":
+		okJSON(w, map[string]any{"steps": []any{map[string]any{"step": "build", "at": "2026-12-01T04:00:00Z"}, map[string]any{"step": "stack", "at": nil}},
+			"refusals": []any{map[string]any{"count": 6, "last_day": "2026-12-01", "message": "Unknown build.", "fix": "Register it."}}})
+	case p == "/sessions":
+		f.pages = append(f.pages, r.URL.RawQuery)
+		okJSON(w, map[string]any{"sessions": []any{map[string]any{"id": "s1", "ending": "lost", "seconds": 90, "started_at": "2026-11-30T00:00:00Z", "app_version": "1.0",
+			"platform": "windows", "arch": "x86_64", "scene": "Dock \x1b[31m", "crashes": 0, "errors": 2}}, "total": 101, "crash_free": 0.9999, "recording": true, "next_page": 2})
+	case p == "/sessions/s1":
+		okJSON(w, map[string]any{"session": map[string]any{"id": "s1", "ending": "crashed"}, "timeline_cut": true, "timeline": []any{
+			map[string]any{"at": "2026-11-30T00:00:00Z", "kind": "event", "name": "session_start"},
+			map[string]any{"at": "2026-11-30T00:01:30Z", "kind": "crash", "name": "", "title": "main", "report_id": "c1"}}})
+	case p == "/crash-usage":
+		okJSON(w, map[string]any{"limits": []any{map[string]any{"what": "reports", "sender": "game", "used": 1000, "limit": 1000, "room_at": "2026-12-01T04:00:00Z"}},
+			"stored": 1000, "refused": 12, "reasons": []any{map[string]any{"count": 12, "last_day": "2026-11-30", "message": "The game reached its daily limit.", "fix": "Send fewer reports."}}})
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -286,6 +310,90 @@ func TestCrashesPullSinceContinuesPastFailuresAndExits2(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(f.pages, "|"), "since=") {
 		t.Fatalf("since not sent: %v", f.pages)
+	}
+}
+
+func TestCrashFiltersReachTheService(t *testing.T) {
+	f := newFakeCrashService(t)
+	f.addCrash("c1", false, false, false)
+	if err := runCrashPull(t, f, t.TempDir(), "--code", " 3F9A-01BC ", "--scene", "Dock & bay", "--country", "DE", "--same-install-as", "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.pages) != 1 || !strings.Contains(f.pages[0], "code=3F9A-01BC&country=DE") || !strings.Contains(f.pages[0], "same_install_as=c1&scene=Dock+%26+bay") {
+		t.Fatalf("queries: %v", f.pages)
+	}
+}
+
+func TestPlaySessionsInWords(t *testing.T) {
+	f := newFakeCrashService(t)
+	deployCmd(t, map[string]string{"BLAZIUM_ACCESS_TOKEN": "tok", "BLAZIUM_SECRET_KEY": testSecret, "BLAZIUM_API_URL": f.api.URL + "/api/v1", "BLAZIUM_UPLOAD_URL": f.api.URL + "/api/v1"})
+	out := captureOutput(t, false)
+	for flag, value := range map[string]string{"ending": "lost", "platform": " windows "} {
+		if err := playSessionsCmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = playSessionsCmd.Flags().Set(flag, "") })
+	}
+	for _, args := range [][]string{nil, {"s1"}} {
+		if err := playSessionsCmd.RunE(playSessionsCmd, args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(f.pages) != 1 || f.pages[0] != "ending=lost&limit=100&page=1&platform=windows" {
+		t.Fatalf("queries: %v", f.pages)
+	}
+	for _, want := range []string{"s1  2026-11-30T00:00:00Z  lost  90s  version=1.0", "101 session(s). 99.9% of the ended ones did not crash.", "More: --page 2",
+		"2026-11-30T00:00:00Z  event  session_start", "crash  main  c1", "Only the first 500 events"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out.String(), "\x1b") {
+		t.Error("a control character from a player's machine reached the terminal")
+	}
+	if err := playSessionsCmd.RunE(playSessionsCmd, []string{"../s1"}); exitCode(err) != exitUsage {
+		t.Fatalf("want a usage error, got %v", err)
+	}
+}
+
+func TestCrashGroupsInstallsAndUsageInWords(t *testing.T) {
+	f := newFakeCrashService(t)
+	deployCmd(t, map[string]string{"BLAZIUM_ACCESS_TOKEN": "tok", "BLAZIUM_SECRET_KEY": testSecret, "BLAZIUM_API_URL": f.api.URL + "/api/v1", "BLAZIUM_UPLOAD_URL": f.api.URL + "/api/v1"})
+	out := captureOutput(t, false)
+	for flag, value := range map[string]string{"search": " save&load ", "sort": "installs"} {
+		if err := crashGroupsCmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = crashGroupsCmd.Flags().Set(flag, crashGroupsCmd.Flags().Lookup(flag).DefValue) })
+	}
+	for _, run := range []func() error{
+		func() error { return crashGroupsCmd.RunE(crashGroupsCmd, nil) },
+		func() error { return crashInstallsCmd.RunE(crashInstallsCmd, []string{"g1"}) },
+		func() error { return crashUsageCmd.RunE(crashUsageCmd, nil) },
+		func() error { return crashOverviewCmd.RunE(crashOverviewCmd, nil) },
+		func() error { return crashSetupCmd.RunE(crashSetupCmd, nil) },
+	} {
+		if err := run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, want := range []string{"Crashes        17", "No comparison", "Largest    g1  count=9", "stack    not yet", "Refused 6 time(s), last on 2026-12-01: Unknown build. Register it.", "count=3  installs=2", "reports=2", "newest=c1", "101 installation(s). 1 report(s) do not name one.", "More: --page 2",
+		"1000 reports stored, 12 refused", "The game reached its daily limit. Send fewer reports."} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if !slices.Contains(f.pages, "overview?days=7") {
+		t.Errorf("queries: %v", f.pages)
+	}
+	if !slices.Contains(f.pages, "groups?q=save%26load&sort=installs") {
+		t.Errorf("queries: %v", f.pages)
+	}
+	if strings.Contains(out.String(), "\x1b") {
+		t.Error("a control character from a player's machine reached the terminal")
+	}
+	if err := crashInstallsCmd.RunE(crashInstallsCmd, []string{"../g1"}); exitCode(err) != exitUsage {
+		t.Fatalf("want a usage error, got %v", err)
 	}
 }
 
