@@ -160,8 +160,10 @@ func crashFlags(cmd *cobra.Command) {
 
 var crashesCmd = &cobra.Command{
 	Use:   "crashes",
-	Short: "List and pull crash reports for the deploy key's game",
-	Long: `List the crash reports filed for the game this deploy key belongs to, and save
+	Short: "Test crash reporting or read reports for a game",
+	Long: `Use chauffeur crashes test with the public app and build IDs to check setup.
+
+List the crash reports filed for the game this deploy key belongs to, and save
 their dumps, logs and stack traces for local debugging or CI.
 
 Crash reports are kept for the plan's retention window; older ones are purged.
@@ -747,7 +749,7 @@ func init() {
 	crashPullCmd.Flags().Int("limit", 100000, "Most crashes to pull (1-100000)")
 	addDownloadFlags(crashPullCmd)
 
-	crashesCmd.AddCommand(crashGroupsCmd, crashGetCmd, crashStackCmd,
+	crashesCmd.AddCommand(newCrashTestCmd(), crashGroupsCmd, crashGetCmd, crashStackCmd,
 		crashFileCmd("dump", "minidump"), crashFileCmd("log", "log"), crashPullCmd)
 	rootCmd.AddCommand(crashesCmd)
 }
