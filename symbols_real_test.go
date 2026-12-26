@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"debug/elf"
+	"debug/macho"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,16 @@ func programDebugID(t *testing.T, program string) string {
 			t.Fatal("the program has no CodeView record")
 		}
 		return guidText(b[i+4:]) + fmt.Sprintf("%X", binary.LittleEndian.Uint32(b[i+20:]))
+	}
+	if f, err := macho.NewFile(bytes.NewReader(b)); err == nil {
+		// LC_UUID stores the program UUID in display order. Breakpad appends age zero.
+		for _, load := range f.Loads {
+			raw := load.Raw()
+			if len(raw) == 24 && f.ByteOrder.Uint32(raw) == 0x1b {
+				return fmt.Sprintf("%X0", raw[8:24])
+			}
+		}
+		t.Fatal("the Mach-O program has no UUID")
 	}
 	f, err := elf.NewFile(bytes.NewReader(b))
 	if err != nil {
@@ -108,7 +119,7 @@ func TestSymbolsWithRealDumpSyms(t *testing.T) {
 			}
 			first, _, _ := strings.Cut(sym, "\n")
 			t.Logf("%s", first)
-			if h := strings.SplitN(strings.TrimSpace(first), " ", 5); h[2] != "x86_64" || h[3] != wantID {
+			if h := strings.SplitN(strings.TrimSpace(first), " ", 5); len(h) != 5 || h[2] != "x86_64" || h[3] != wantID {
 				t.Fatalf("header %q, want the ID %s of the program", first, wantID)
 			}
 			for _, fn := range []string{"inner", "outer"} {
