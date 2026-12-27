@@ -52,6 +52,9 @@ func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing
 		return usageErrorf("%v", err)
 	}
 	logf("All %d files validated\n", len(filePaths))
+	if text := debugLeftoverWarning(filePaths); text != "" {
+		logln(text)
+	}
 	if err := requireWebPack(platform.OS, asset.WebEngine, asset.WebVersion, asset.WebVariant); err != nil {
 		return err
 	}

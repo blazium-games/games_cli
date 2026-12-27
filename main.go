@@ -442,6 +442,9 @@ var setfilesCmd = &cobra.Command{
 				}
 				fileEntries = append(fileEntries, FileEntry{File: file})
 			}
+			if text := debugLeftoverWarning(files); text != "" {
+				logln(text)
+			}
 		}
 		app, err := appFromCmd(cmd, nil)
 		if err != nil {
