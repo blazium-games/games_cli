@@ -28,6 +28,9 @@ var lobbyCmd = &cobra.Command{
 var lobbyPublishCmd = &cobra.Command{
 	Use:   "publish --dir <path>",
 	Short: "Pack every .lua and .luau file and upload it for this game",
+	Long: "Pack every .lua and .luau file and upload it for this game.\n\n" +
+		"New lobbies run the new script. Lobbies that are open keep the script they started with until they close. " +
+		"At most three scripts of a game run at the same time. A fourth one starts when all lobbies of an older one are closed.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		client, err := deployClient(cmd)
 		if err != nil {
@@ -127,6 +130,7 @@ func runLobbyPublish(client *Client, dir, lobbyType string) error {
 		return emit(map[string]any{"ok": true, "checksum": checksum, "data": resp.Data})
 	}
 	logf("Published lobby pack %s\n", checksum)
+	logf("Lobbies that are open keep their script until they close.\n")
 	return nil
 }
 
