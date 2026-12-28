@@ -22,6 +22,7 @@ var commandExamples = map[string][]string{
 	"repo clone":      {"chauffeur repo clone --game starfall"},
 	"repo push":       {"chauffeur repo push --game starfall"},
 	"repo fetch":      {"chauffeur repo fetch --game starfall"},
+	"repo head":       {"chauffeur repo head --game 6ba7b810-9dad-11d1-80b4-00c04fd430c8 --branch main --json"},
 	"repo pull":       {"chauffeur repo pull --game starfall"},
 	"bugs log":        {"chauffeur bugs log bug_11111111-1111-4111-8111-111111111111 --out game.log"},
 	"bugs pull":       {"chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs", "chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs --with-crash"},
