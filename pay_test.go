@@ -258,14 +258,19 @@ func TestExecutePayRequestMPPAndX402AndGuardrails(t *testing.T) {
 }
 
 func TestWalletPayoutsAndChannelsCommandsSendExpectedPayloads(t *testing.T) {
-	keyPath, _, pubB58 := writeTempSolanaKey(t)
+	keyPath, priv, _ := writeTempSolanaKey(t)
 	var seen []string
+	var opened map[string]any
+	accountUID := "0b6f2d1e-4c55-4c0a-9a41-0f6f3a3c9d11"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		seen = append(seen, r.Method+" "+r.URL.Path)
+		if r.URL.Path == "/api/v1/private/channels" {
+			opened = body
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "data": map[string]any{"ok": true, "body": body}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": true, "data": map[string]any{"ok": true, "body": body, "uid": accountUID}})
 	}))
 	defer srv.Close()
 
@@ -300,16 +305,29 @@ func TestWalletPayoutsAndChannelsCommandsSendExpectedPayloads(t *testing.T) {
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("channels close failed: %v", err)
 	}
-	_ = pubB58
+	text := "blazium:channel-open:v1:" + accountUID + ":5txsig11111111111111111111111111111111111111111111111111111111"
+	signature, _ := opened["payer_signature"].(string)
+	raw, err := base64.StdEncoding.DecodeString(signature)
+	if err != nil || !ed25519.Verify(priv.Public().(ed25519.PublicKey), []byte(text), raw) {
+		t.Fatalf("payer_signature %q does not sign %q", signature, text)
+	}
 	want := []string{
 		"PUT /api/v1/private/wallet/payouts/solana",
 		"PUT /api/v1/private/wallet/payouts/stripe-crypto",
 		"POST /api/v1/private/wallet/cash-out",
+		"GET /api/v1/private/account",
 		"POST /api/v1/private/channels",
 		"POST /api/v1/private/channels/ch_123/voucher",
 		"POST /api/v1/private/channels/ch_123/close",
 	}
 	if strings.Join(seen, ",") != strings.Join(want, ",") {
 		t.Fatalf("requests = %v, want %v", seen, want)
+	}
+
+	// Nothing is signed for an answer that is not an account number.
+	seen, accountUID = nil, "somebody:else"
+	rootCmd.SetArgs([]string{"--url", apiBase, "channels", "open", "--deposit-cents", "500", "--tx", "5txsig"})
+	if err := rootCmd.Execute(); err == nil || len(seen) != 1 {
+		t.Fatalf("err = %v after %v", err, seen)
 	}
 }

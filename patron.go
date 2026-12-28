@@ -250,51 +250,9 @@ var postDeleteCmd = &cobra.Command{
 }
 
 func printUserAPI(cmd *cobra.Command, method, path string, payload any) error {
-	token, _ := cmd.Flags().GetString("user-token")
-	if strings.TrimSpace(token) == "" {
-		token = os.Getenv("BLAZIUM_USER_TOKEN")
-	}
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return usageErrorf("a user access token is required: set BLAZIUM_USER_TOKEN or pass --user-token (create an account API key at https://blazium.games/settings/mcp or use an OAuth user access token; a deploy key cannot call this)")
-	}
-	rawBase := strings.TrimSpace(viper.GetString("url"))
-	if err := checkServiceURL(rawBase); err != nil {
+	raw, err := callUserAPI(cmd, method, path, payload)
+	if err != nil {
 		return err
-	}
-	checked, err := url.Parse(rawBase)
-	if err != nil {
-		return usageErrorf("service URL %s is not a valid URL", redactURL(rawBase))
-	}
-	var body io.Reader
-	if payload != nil {
-		raw, err := json.Marshal(payload)
-		if err != nil {
-			return err
-		}
-		body = bytes.NewReader(raw)
-	}
-	target := strings.TrimRight(rawBase, "/") + path
-	req, err := http.NewRequest(method, target, body)
-	if err != nil {
-		return usageErrorf("invalid URL %s", redactURL(target))
-	}
-	// The token goes only to the scheme and host checkServiceURL approved.
-	if req.URL.Scheme != checked.Scheme || req.URL.Host != checked.Host || req.URL.User != nil {
-		return usageErrorf("service URL %s does not match the request URL", redactURL(rawBase))
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	if payload != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := patronHTTPClient().Do(req)
-	if err != nil {
-		return &networkError{err: scrubError(err, token)}
-	}
-	defer res.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode >= 300 {
-		return scrubError(fmt.Errorf("patron request failed: %s", strings.TrimSpace(string(raw))), token)
 	}
 	if jsonOutput {
 		fmt.Println(termText(string(raw)))
@@ -310,4 +268,55 @@ func printUserAPI(cmd *cobra.Command, method, path string, payload any) error {
 	}
 	fmt.Println(termText(string(raw)))
 	return nil
+}
+
+// callUserAPI sends one request as the signed-in user and returns the answer.
+func callUserAPI(cmd *cobra.Command, method, path string, payload any) ([]byte, error) {
+	token, _ := cmd.Flags().GetString("user-token")
+	if strings.TrimSpace(token) == "" {
+		token = os.Getenv("BLAZIUM_USER_TOKEN")
+	}
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return nil, usageErrorf("a user access token is required: set BLAZIUM_USER_TOKEN or pass --user-token (create an account API key at https://blazium.games/settings/mcp or use an OAuth user access token; a deploy key cannot call this)")
+	}
+	rawBase := strings.TrimSpace(viper.GetString("url"))
+	if err := checkServiceURL(rawBase); err != nil {
+		return nil, err
+	}
+	checked, err := url.Parse(rawBase)
+	if err != nil {
+		return nil, usageErrorf("service URL %s is not a valid URL", redactURL(rawBase))
+	}
+	var body io.Reader
+	if payload != nil {
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(raw)
+	}
+	target := strings.TrimRight(rawBase, "/") + path
+	req, err := http.NewRequest(method, target, body)
+	if err != nil {
+		return nil, usageErrorf("invalid URL %s", redactURL(target))
+	}
+	// The token goes only to the scheme and host checkServiceURL approved.
+	if req.URL.Scheme != checked.Scheme || req.URL.Host != checked.Host || req.URL.User != nil {
+		return nil, usageErrorf("service URL %s does not match the request URL", redactURL(rawBase))
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := patronHTTPClient().Do(req)
+	if err != nil {
+		return nil, &networkError{err: scrubError(err, token)}
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if res.StatusCode >= 300 {
+		return nil, scrubError(fmt.Errorf("patron request failed: %s", strings.TrimSpace(string(raw))), token)
+	}
+	return raw, nil
 }
