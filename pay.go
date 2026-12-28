@@ -782,11 +782,35 @@ var channelsOpenCmd = &cobra.Command{
 		if strings.TrimSpace(payee) != "" {
 			body["payee_pubkey"] = strings.TrimSpace(payee)
 		}
-		if strings.TrimSpace(txHash) != "" {
-			body["open_tx_hash"] = strings.TrimSpace(txHash)
+		if txHash = strings.TrimSpace(txHash); txHash != "" {
+			body["open_tx_hash"] = txHash
+			signature, err := signChannelOpen(cmd, priv, txHash)
+			if err != nil {
+				return err
+			}
+			body["payer_signature"] = signature
 		}
 		return printUserAPI(cmd, http.MethodPost, "/private/channels", body)
 	},
+}
+
+// signChannelOpen signs that this wallet opens the channel for the signed-in
+// account. The text is built here, so the service can't have another one signed.
+func signChannelOpen(cmd *cobra.Command, priv ed25519.PrivateKey, txHash string) (string, error) {
+	raw, err := callUserAPI(cmd, http.MethodGet, "/private/account", nil)
+	if err != nil {
+		return "", err
+	}
+	var account struct {
+		Data struct {
+			UID string `json:"uid"`
+		} `json:"data"`
+	}
+	if json.Unmarshal(raw, &account) != nil || !validUID(account.Data.UID) {
+		return "", fmt.Errorf("the service did not say which account is signed in, so the channel can't be signed")
+	}
+	logf("Signing with the payer wallet that it opens this channel for account %s\n", account.Data.UID)
+	return base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte("blazium:channel-open:v1:"+account.Data.UID+":"+txHash))), nil
 }
 
 var channelsVoucherCmd = &cobra.Command{
