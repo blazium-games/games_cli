@@ -31,7 +31,25 @@ type apiError struct {
 	Data    map[string]any
 	// Beside is the data next to the error, where the analytics routes say what
 	// a name can be.
-	Beside map[string]any
+	Beside            map[string]any
+	RetryAfterSeconds int
+}
+
+func (e *apiError) hint() string {
+	if e.Status == 429 && e.RetryAfterSeconds > 0 {
+		wait := fmt.Sprintf("Wait %d seconds before trying again.", e.RetryAfterSeconds)
+		if e.RetryAfterSeconds == 1 {
+			wait = "Wait one second before trying again."
+		}
+		if e.RetryAfterSeconds == 60 {
+			wait = "Wait a minute before trying again."
+		}
+		if e.Code == gitRepositoryBusy {
+			return "Let active Git or LFS transfers finish. " + wait
+		}
+		return wait
+	}
+	return codeHint(e.Status, e.Code)
 }
 
 func (e *apiError) Error() string {
@@ -44,7 +62,7 @@ func (e *apiError) Error() string {
 	} else {
 		msg = "API error: " + msg
 	}
-	if h := codeHint(e.Status, e.Code); h != "" {
+	if h := e.hint(); h != "" {
 		msg += "\n  hint: " + h
 	}
 	return msg

@@ -6,11 +6,14 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +21,20 @@ import (
 )
 
 const gitHost = "git.blazium.games"
+
+const gitRepositoryBusy = 4295
+
+// Never show a proxy response or device grant as part of a retry message.
+func gitRetryError(code int, retryAfter string) *apiError {
+	message, seconds := "Too many Git requests.", 60
+	if code == gitRepositoryBusy {
+		message, seconds = "The repository is busy.", 3
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(retryAfter)); err == nil && n > 0 && n <= 86400 {
+		seconds = n
+	}
+	return &apiError{Status: http.StatusTooManyRequests, Code: code, Message: message, RetryAfterSeconds: seconds}
+}
 
 type gitProfile struct {
 	GameID  string    `json:"game_id"`
@@ -165,13 +182,46 @@ func gitHelper(ctx context.Context, p gitProfile, operation string, in io.Reader
 	_, err = fmt.Fprintf(out, "username=chauffeur\npassword=%s\npassword_expiry_utc=%d\n\n", res.Password, res.Expiry)
 	return err
 }
+
+// Git may fail after the API preflight, during the transfer or a credential
+// exchange. Match only the host and helper diagnostics, including split writes.
+// The output stays on stderr and is never copied to the JSON error.
+type gitDiagnostics struct {
+	tail  string
+	retry *apiError
+}
+
+func (d *gitDiagnostics) Write(p []byte) (int, error) {
+	text := d.tail + string(p)
+	switch {
+	case strings.Contains(text, "A transfer is in progress. Retry shortly."),
+		strings.Contains(text, "API error [4295]: The repository is busy."):
+		d.retry = gitRetryError(gitRepositoryBusy, "")
+	case strings.Contains(text, "Too many authentication attempts. Retry in a minute."),
+		strings.Contains(text, "API error [4290]: Too many Git requests."):
+		d.retry = gitRetryError(4290, "")
+	case d.retry == nil && (strings.Contains(text, "The requested URL returned error: 429") ||
+		strings.Contains(text, "RPC failed; HTTP 429")):
+		// Some versions of Git report the status without the server's reason.
+		d.retry = gitRetryError(0, "")
+		d.retry.Message = "Git returned HTTP 429. The repository may be busy or a request limit was reached."
+	}
+	d.tail = strings.Clone(text[max(0, len(text)-80):])
+	return len(p), nil
+}
+
 func runGit(cmd *cobra.Command, dir string, args ...string) error {
 	c := exec.CommandContext(cmd.Context(), "git", args...)
 	c.Dir = dir
 	c.Stdin = cmd.InOrStdin()
-	c.Stdout = cmd.ErrOrStderr()
-	c.Stderr = cmd.ErrOrStderr()
-	return c.Run()
+	var diagnostics gitDiagnostics
+	stream := io.MultiWriter(cmd.ErrOrStderr(), &diagnostics)
+	c.Stdout, c.Stderr = stream, stream
+	err := c.Run()
+	if err != nil && cmd.Context().Err() == nil && diagnostics.retry != nil {
+		return diagnostics.retry
+	}
+	return err
 }
 func sourceCommand(cmd *cobra.Command, args []string) error {
 	game, err := loginGameFlag(cmd)
@@ -202,6 +252,10 @@ func sourceCommand(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		if remoteErr != nil {
+			var ae *apiError
+			if errors.As(remoteErr, &ae) && ae.Status == http.StatusTooManyRequests {
+				return fmt.Errorf("local login erased. Revoke the device on the Source page. %w", ae)
+			}
 			return fmt.Errorf("local login erased. Revoke the device on the Source page")
 		}
 		if jsonOutput {
