@@ -119,7 +119,9 @@ func processFiles(client *Client, config *ParsedConfig, followSymlinks, existing
 		WebPack: asset.WebPack, ExportTargets: asset.ExportTargets, Offer: offerFrom(asset),
 	})
 	if err != nil {
-		if created {
+		// A transient failure can leave resumable parts or a completed file
+		// whose acknowledgement never reached us. Keep its build ID stable.
+		if created && !shouldRetry(err) {
 			if _, delErr := client.Delete("/tool/builds/" + url.PathEscape(buildID)); delErr != nil {
 				logf("Warning: the empty build %s was left in place: %v\n", buildID, delErr)
 			}

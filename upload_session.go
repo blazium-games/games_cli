@@ -1,6 +1,7 @@
 package main
 
 import (
+	crand "crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -129,11 +130,27 @@ func uploadBuildFile(c *Client, u buildFileUpload) (map[string]any, error) {
 			identity := fmt.Sprintf("%q", []string{u.Checksum, u.App, target.Version, target.Kind, u.Platform.OS, u.Platform.Arch, u.Platform.Channel})
 			key = fmt.Sprintf("%x", sha256.Sum256([]byte(identity)))
 		}
-		headers := map[string]string{"Idempotency-Key": key}
+		var nonce [16]byte
+		crand.Read(nonce[:])
+		attempt := fmt.Sprintf("%x", nonce)
+		headers := map[string]string{"Idempotency-Key": key, "X-Upload-Attempt": attempt}
+		checkReceipt := false
 		data, err = waitForScanQueue(func() (map[string]any, error) {
 			return withRetry("upload", func() (map[string]any, error) {
+				if checkReceipt {
+					receipt, lookupErr := c.GetJSON(c.filesURL("/tool/upload/receipts/" + attempt))
+					if lookupErr == nil {
+						logln("  file already received. Checking scan results.")
+						return receipt.Data, nil
+					}
+					var ae *apiError
+					if !errors.As(lookupErr, &ae) || ae.Status != http.StatusNotFound {
+						return nil, lookupErr
+					}
+				}
 				resp, _, err := c.PostMultipart(c.filesURL("/tool/upload/files"), u.fields(),
 					[]formFile{{Field: "file", Path: u.Path, Length: -1}}, headers)
+				checkReceipt = shouldRetry(err) && !scanQueueBusy(err)
 				if err != nil {
 					return nil, err
 				}
@@ -144,6 +161,13 @@ func uploadBuildFile(c *Client, u buildFileUpload) (map[string]any, error) {
 		data, err = uploadInChunks(c, u)
 	}
 	if err != nil {
+		if shouldRetry(err) {
+			if u.Size > singleShotMaxBytes {
+				logln("Upload interrupted. Check the build files first. If the file is missing, rerun addfiles with the same files and settings to resume while the upload is still available.")
+			} else {
+				logln("Upload interrupted. Check the build files first. If the file is missing, rerun addfiles to send the file again.")
+			}
+		}
 		return nil, err
 	}
 	return waitForClean(c, data)
@@ -354,7 +378,7 @@ func shouldRetry(err error) bool {
 	if errors.As(err, &ne) {
 		return true
 	}
-	return errors.As(err, &ae) && ae.retryable()
+	return errors.As(err, &ae) && (ae.retryable() || (ae.Status == http.StatusConflict && ae.Code == 4047))
 }
 
 func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
@@ -362,13 +386,22 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 	for _, f := range u.fields() {
 		form.Set(f.Name, f.Value)
 	}
-	form.Set("filename", filepath.Base(u.Path))
+	// The local temporary name changes whenever addfiles recreates the zip.
+	// A stable display name lets the service match the same build and checksum.
+	filename := filepath.Base(u.Path)
+	if strings.HasPrefix(filename, "chauffeur-upload-") && strings.HasSuffix(filename, ".zip") {
+		filename = "chauffeur-upload.zip"
+	}
+	form.Set("filename", filename)
+	form.Set("resume", "1")
+	var resumeSupported bool
 	form.Set("total_size", strconv.FormatInt(u.Size, 10))
 	open := func() (string, int64, error) {
 		opened, err := requestUploadSlot(c, form)
 		if err != nil {
 			return "", 0, err
 		}
+		resumeSupported, _ = opened["resume_supported"].(bool)
 		id, _ := opened["session_id"].(string)
 		if id == "" {
 			return "", 0, &apiError{Status: 200, Message: "the upload service did not return a session_id"}
@@ -381,7 +414,11 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 			}
 			off = n
 		}
-		logf("  upload session %s (%s in %s chunks)\n", id, sizeText(u.Size), sizeText(chunkBytes))
+		if off > 0 {
+			logf("  resuming at byte %d of %d. Completed parts are already stored.\n", off, u.Size)
+		} else {
+			logf("  uploading %s in %s chunks\n", sizeText(u.Size), sizeText(chunkBytes))
+		}
 		return id, off, nil
 	}
 	sessionID, offset, err := open()
@@ -395,7 +432,7 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 	for offset < u.Size {
 		length := min(chunkBytes, u.Size-offset)
 		resp, _, err := c.PostMultipart(c.filesURL("/tool/upload/files"), nil,
-			[]formFile{{Field: "file", Path: u.Path, Name: filepath.Base(u.Path), Offset: offset, Length: length}},
+			[]formFile{{Field: "file", Path: u.Path, Name: filename, Offset: offset, Length: length}},
 			map[string]string{
 				"X-Upload-Session-ID": sessionID,
 				"Content-Range":       fmt.Sprintf("bytes %d-%d/%d", offset, offset+length-1, u.Size),
@@ -441,12 +478,32 @@ func uploadInChunks(c *Client, u buildFileUpload) (map[string]any, error) {
 					continue
 				}
 			}
-			if (!shouldRetry(err) && !(errors.As(err, &ae) && ae.Code == 4047)) || tries >= maxChunkTries {
+			if !shouldRetry(err) || tries >= maxChunkTries {
 				return nil, err
 			}
 			wait := backoff(tries)
 			logf("  chunk at byte %d failed (%v); retrying in %s (%d/%d)\n", offset, firstLine(err), wait, tries, maxChunkTries-1)
 			time.Sleep(wait)
+			// The service may have stored the data before the reply was lost.
+			// Ask for the committed offset before sending another body.
+			if resumeSupported {
+				form.Set("resume_session", sessionID)
+				nextID, next, checkErr := open()
+				form.Del("resume_session")
+				if checkErr != nil {
+					if errors.As(checkErr, &ae) && (ae.Code == 4045 || ae.Code == 4047) {
+						return nil, &apiError{Status: http.StatusBadGateway, Message: "Could not confirm the last part. Check the build files before running addfiles again."}
+					}
+					return nil, checkErr
+				}
+				if nextID != sessionID {
+					return nil, &apiError{Status: http.StatusBadGateway, Message: "The upload changed while checking progress. Check the build files before retrying."}
+				}
+				if next > offset {
+					tries, stalled = 0, 0
+				}
+				sessionID, offset = nextID, next
+			}
 			continue
 		}
 		tries = 0
