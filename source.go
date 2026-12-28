@@ -37,20 +37,20 @@ func gitRetryError(code int, retryAfter string) *apiError {
 }
 
 type gitProfile struct {
-	GameID  string    `json:"game_id"`
-	Token   string    `json:"access_token"`
-	Expires time.Time `json:"expires_at"`
+	automation bool
+	GameID     string    `json:"game_id"`
+	Token      string    `json:"access_token"`
+	Expires    time.Time `json:"expires_at"`
 }
 type gitResult struct {
 	gitProfile
-	Code       string `json:"user_code"`
-	Device     string `json:"device_code"`
-	State      string `json:"state"`
-	Ready      bool   `json:"ready"`
-	Generation string `json:"generation"`
-	URL        string `json:"url"`
-	Password   string `json:"password"`
-	Expiry     int64  `json:"expiry"`
+	Code     string `json:"user_code"`
+	Device   string `json:"device_code"`
+	State    string `json:"state"`
+	Ready    bool   `json:"ready"`
+	URL      string `json:"url"`
+	Password string `json:"password"`
+	Expiry   int64  `json:"expiry"`
 }
 
 func gitName(game string) string {
@@ -170,6 +170,10 @@ func gitHelper(ctx context.Context, p gitProfile, operation string, in io.Reader
 	if scanner.Err() != nil || fields["protocol"] != "https" || fields["host"] != gitHost || !(fields["path"] == path || fields["path"] == path+"/info/lfs" || strings.HasPrefix(fields["path"], path+"/info/lfs/objects/")) {
 		return nil
 	}
+	if p.automation {
+		_, err := fmt.Fprintf(out, "username=chauffeur\npassword=%s\n\n", p.Token)
+		return err
+	}
 	if !p.Expires.After(time.Now()) {
 		return fmt.Errorf("your Git login expired")
 	}
@@ -188,12 +192,16 @@ func gitHelper(ctx context.Context, p gitProfile, operation string, in io.Reader
 // exchange. Match only the host and helper diagnostics, including split writes.
 // The output stays on stderr and is never copied to the JSON error.
 type gitDiagnostics struct {
-	tail  string
-	retry *apiError
+	tail   string
+	retry  *apiError
+	denied bool
 }
 
 func (d *gitDiagnostics) Write(p []byte) (int, error) {
 	text := d.tail + string(p)
+	if strings.Contains(text, "Use chauffeur auth login") || strings.Contains(text, "Authentication failed") || strings.Contains(text, "The requested URL returned error: 403") {
+		d.denied = true
+	}
 	switch {
 	case strings.Contains(text, "A transfer is in progress. Retry shortly."),
 		strings.Contains(text, "API error [4295]: The repository is busy."):
@@ -214,6 +222,9 @@ func (d *gitDiagnostics) Write(p []byte) (int, error) {
 func runGit(cmd *cobra.Command, dir string, args ...string) error {
 	c := exec.CommandContext(cmd.Context(), "git", args...)
 	c.Dir = dir
+	if _, ok := os.LookupEnv("BLAZIUM_GIT_TOKEN"); ok {
+		c.Env = gitJobEnv()
+	}
 	c.Stdin = cmd.InOrStdin()
 	var diagnostics gitDiagnostics
 	stream := io.MultiWriter(cmd.ErrOrStderr(), &diagnostics)
@@ -221,6 +232,9 @@ func runGit(cmd *cobra.Command, dir string, args ...string) error {
 	err := c.Run()
 	if err != nil && cmd.Context().Err() == nil && diagnostics.retry != nil {
 		return diagnostics.retry
+	}
+	if err != nil && diagnostics.denied && c.Env != nil {
+		return fmt.Errorf("access to Git was denied. Check BLAZIUM_GIT_TOKEN, its expiry and the required read or push permission: %w", err)
 	}
 	return err
 }
@@ -233,6 +247,10 @@ func sourceCommand(cmd *cobra.Command, args []string) error {
 		return usageErrorf("Git login only uses the default Blazium endpoints")
 	}
 	op := cmd.Name()
+	requireAutomation, _ := cmd.Flags().GetBool("automation")
+	if token, set := os.LookupEnv("BLAZIUM_GIT_TOKEN"); set || requireAutomation {
+		return gitAutomationCommand(cmd, args, game, token)
+	}
 	dir, err := loginStoreDir(op == "login")
 	if err != nil {
 		return fmt.Errorf("run chauffeur auth login --game %s", game)
@@ -244,11 +262,11 @@ func sourceCommand(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("run chauffeur auth login --game %s", game)
 	}
-	if op == "watch" {
-		return watchCommand(cmd, game, dir, p)
-	}
 	if op == "git-credential" {
 		return gitHelper(cmd.Context(), p, args[0], cmd.InOrStdin(), cmd.OutOrStdout())
+	}
+	if op == "head" {
+		return gitRemoteHead(cmd, p, game)
 	}
 	if op == "logout" {
 		_, remoteErr := p.call(cmd.Context(), "logout")
@@ -302,7 +320,14 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 	}
 	dir := ""
 	prefix := "credential.https://" + gitHost + "."
-	helper := "!chauffeur git-credential --game " + game
+	automation := key == ""
+	helper := gitHelperCommand(game, automation)
+	transfer := func(args ...string) error {
+		if automation {
+			args = append(gitAuthOptions(game, true), args...)
+		}
+		return runGit(cmd, "", args...)
+	}
 	if op == "clone" {
 		dir = game
 		if len(args) > 0 {
@@ -311,7 +336,8 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 		if _, err := os.Stat(dir); !os.IsNotExist(err) {
 			return fmt.Errorf("choose a new directory for your clone")
 		}
-		if err := runGit(cmd, "", "-c", prefix+"useHttpPath=true", "-c", prefix+"helper=", "-c", prefix+"helper="+helper, "-c", "http.followRedirects=false", "-c", "filter.lfs.process=git-lfs filter-process", "-c", "filter.lfs.required=true", "clone", "--origin", "blazium", "--", url, dir); err != nil {
+		clone := append(gitAuthOptions(game, automation), "-c", "filter.lfs.process=git-lfs filter-process", "-c", "filter.lfs.required=true", "clone", "--origin", "blazium", "--", url, dir)
+		if err := runGit(cmd, "", clone...); err != nil {
 			return err
 		}
 	}
@@ -329,7 +355,11 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 		if err := runGit(cmd, dir, "lfs", "install", "--local"); err != nil {
 			return fmt.Errorf("check your existing pre-push hook before enabling Git LFS")
 		}
-		for _, pair := range [][2]string{{prefix + "useHttpPath", "true"}, {prefix + "helper", ""}, {"gpg.format", "ssh"}, {"user.signingkey", filepath.ToSlash(key)}, {"commit.gpgsign", "true"}, {"http.https://" + gitHost + ".followRedirects", "false"}} {
+		settings := [][2]string{{prefix + "useHttpPath", "true"}, {prefix + "helper", ""}, {"http.https://" + gitHost + ".followRedirects", "false"}}
+		if !automation {
+			settings = append(settings, [2]string{"gpg.format", "ssh"}, [2]string{"user.signingkey", filepath.ToSlash(key)}, [2]string{"commit.gpgsign", "true"})
+		}
+		for _, pair := range settings {
 			if err := runGit(cmd, dir, "config", "--local", "--replace-all", pair[0], pair[1]); err != nil {
 				return err
 			}
@@ -345,6 +375,10 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 		if jsonOutput {
 			return emit(map[string]any{"remote": "blazium", "url": url, "lfs": true})
 		}
+		if automation {
+			logln("Connected blazium with Git LFS. Supply BLAZIUM_GIT_TOKEN for each job. Existing commit signing settings are unchanged.")
+			return nil
+		}
 		logln("Connected blazium. Git LFS and SSH commit signing are enabled in this project. Push your first signed commit with git push blazium HEAD:main.")
 		return nil
 	}
@@ -358,15 +392,19 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 	}
 	switch op {
 	case "fetch":
-		return runGit(cmd, "", "fetch", "blazium")
+		return transfer("fetch", "blazium")
 	case "pull":
-		return runGit(cmd, "", "pull", "--ff-only", "blazium", "main")
+		branch, _ := cmd.Flags().GetString("branch")
+		if branch == "" || exec.CommandContext(cmd.Context(), "git", "check-ref-format", "refs/heads/"+branch).Run() != nil {
+			return usageErrorf("invalid branch")
+		}
+		return transfer("pull", "--ff-only", "blazium", "refs/heads/"+branch)
 	case "push":
 		branch, _ := cmd.Flags().GetString("branch")
 		if err := exec.CommandContext(cmd.Context(), "git", "check-ref-format", "refs/heads/"+branch).Run(); err != nil {
 			return fmt.Errorf("invalid branch")
 		}
-		return runGit(cmd, "", "push", "blazium", "HEAD:refs/heads/"+branch)
+		return transfer("push", "blazium", "HEAD:refs/heads/"+branch)
 	}
 	return nil
 }
@@ -382,12 +420,12 @@ func init() {
 		{ac, "logout", "Revoke this Git device and erase its local login"},
 		{rc, "request", "Create an empty private Git repository for a game you own"},
 		{rc, "status", "Show the repository address and availability"},
-		{rc, "connect", "Add blazium and enable local Git LFS and SSH commit signing"},
-		{rc, "clone [directory]", "Clone the repository and configure signing and Git LFS"},
+		{rc, "connect", "Connect blazium and enable Git LFS"},
+		{rc, "clone [directory]", "Clone the repository with Git LFS"},
 		{rc, "fetch", "Fetch changes from blazium"},
-		{rc, "pull", "Fast-forward from blazium/main"},
-		{rc, "watch", "Build new pushes to main on this runner and optionally stage them on dev"},
-		{rc, "push", "Push signed commits without force"},
+		{rc, "pull", "Fast-forward from a branch on blazium"},
+		{rc, "head", "Read a remote branch commit without cloning"},
+		{rc, "push", "Push allowed commits without force"},
 	} {
 		c := &cobra.Command{Use: spec.use, Short: spec.help, RunE: sourceCommand, Args: cobra.NoArgs}
 		switch c.Name() {
@@ -396,15 +434,14 @@ func init() {
 			c.Flags().String("name", "Chauffeur", "Device label shown during approval")
 		case "clone":
 			c.Args = cobra.MaximumNArgs(1)
-		case "watch":
-			c.Flags().String("pipeline", "", "Trusted runner YAML file with the game UID, pinned images and targets")
-			c.Flags().Bool("deploy", false, "Upload the completed matrix to dev with the game's deploy key")
-			c.Flags().Bool("once", false, "Check main once and exit, for a scheduled job or JSON output")
-			c.Example = "  chauffeur repo watch --game my-game --pipeline runner.yml --once\n  chauffeur repo watch --game my-game --pipeline runner.yml --deploy"
+		case "pull", "head":
+			c.Flags().String("branch", "main", "Source branch")
 		case "push":
 			c.Flags().String("branch", "main", "Destination branch")
 		}
 		spec.parent.AddCommand(c)
 	}
-	rootCmd.AddCommand(ac, rc, &cobra.Command{Use: "git-credential", Hidden: true, Args: cobra.ExactArgs(1), RunE: sourceCommand})
+	credential := &cobra.Command{Use: "git-credential", Hidden: true, Args: cobra.ExactArgs(1), RunE: sourceCommand}
+	credential.Flags().Bool("automation", false, "Require a per-game automation token")
+	rootCmd.AddCommand(ac, rc, credential)
 }

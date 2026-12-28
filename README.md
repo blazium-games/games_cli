@@ -90,7 +90,7 @@ Use a separate operating system account on a shared lab computer. On Windows the
 
 ## Private game source
 
-Owners can open **Edit game > Source** on Blazium Games to create a private repository. Install Git, Git LFS and OpenSSH. Make sure `chauffeur` is on your PATH so Git can find its credential helper.
+Owners can open **Edit game > Source** on Blazium Games to create a private repository. Install Git and Git LFS. Device login also needs OpenSSH. Make sure `chauffeur` is on your PATH so Git can find its credential helper.
 
 ```sh
 chauffeur auth login --game my-game
@@ -105,22 +105,27 @@ git push blazium HEAD:main
 
 Compare the fingerprint in your terminal with the one on the Source page before approving a device. Use `--device` if the terminal cannot open a browser. Access lasts up to 24 hours and depends on the approving session. Use the same game name or UID for every command. `chauffeur auth logout --game my-game` revokes Git access on this device. You can also revoke it on the site.
 
-To attach a local project, run `chauffeur repo connect --game my-game` in its Git folder. This keeps origin, adds the blazium remote, enables LFS, and sets the local signing key and SSH commit signing. New commits must be signed by the approved key. For an existing unsigned history, keep the original clone intact and copy the files you want to publish into a new clone. Review what you stage and exclude secrets, caches and exports. Push main before other branches.
+To attach a local project, run `chauffeur repo connect --game my-game` in its Git folder. This keeps origin, adds the blazium remote, enables LFS, and sets the local signing key and SSH commit signing. With device login, sign new commits with the approved key. For an existing unsigned history, keep the original clone intact and copy the files you want to publish into a new clone. Review what you stage and exclude secrets, caches and exports. Push main before other branches.
 
-Use `chauffeur repo status`, `fetch`, `pull` or `push` with `--game my-game`. Pull fast-forwards from main. Push defaults to main and accepts `--branch`. Git access is separate from `chauffeur login` for personal test uploads and from build deployment credentials.
+Use `chauffeur repo status`, `fetch`, `pull` or `push` with `--game my-game`. Pull fast-forwards from main or the branch you select with `--branch`. Push defaults to main and accepts `--branch`. Git access is separate from `chauffeur login` for personal test uploads and from build deployment credentials.
 
-If the repository is busy (4295), let active Git and LFS transfers finish and wait a few seconds before retrying. If you hit the Git request limit (4290), wait a minute. With `--json`, check `retry_after_seconds` and `hint` before trying again. When Git reports only HTTP 429, Chauffeur suggests waiting a minute because it cannot tell which condition occurred.
+### HTTPS access without an SSH key
 
-### Build on push
+In **Edit game > Source**, create an automation token for one game. Choose read access for clones, pulls and LFS downloads. Choose read and write to push without SSH, or require signed commits and configure the matching signing key in your own job. Tokens have 128 characters, expire in 1 to 90 days and can be revoked on the same page.
 
-Run the latest signed `main` commit in isolated, offline Linux containers on a computer you control. Use the **Build on push** section of the game's Source page to prepare `runner.yml`. Keep it outside the checkout. Commit `ci/build.sh` in the game. The script gets OS, architecture, commit and output directory as its four arguments.
+Native Git accepts `chauffeur` as the HTTPS username and the token as the password. Use a credential manager scoped to the repository path. Keep the token out of URLs, command arguments, logs and tracked files.
+
+For unattended jobs, inject `BLAZIUM_GIT_TOKEN` from your provider's secret store and set `GAME_UID` to the exact game UID. Skip device login. Leave the token variable unset outside these jobs. Chauffeur keeps the token out of the Git configuration and leaves existing signing options alone.
 
 ```sh
-chauffeur repo watch --game GAME_UID --pipeline runner.yml --once
-chauffeur repo watch --game GAME_UID --pipeline runner.yml --deploy
+chauffeur repo head --game "$GAME_UID" --branch main --json
+chauffeur repo clone --game "$GAME_UID" project
+unset BLAZIUM_GIT_TOKEN
 ```
 
-The first command builds without uploading. The second watches once a minute and stages successful targets on `dev` using the game's deploy key. It checks the latest tip, so several pushes can be combined. Public release remains a separate decision. Use `--once --json` for a scheduled job. See the [runner guide](https://docs.blazium.games/docs/cli/reference/game-repositories#build-on-push) for setup, image requirements, examples and limits.
+Schedule the head check in your own CI. Compare `commit` with the last successful build and verify the checkout matches it before running game code. A missing branch returns an empty commit. Give only a separate trusted push step a write token. Build uploads still require separate credentials. Stop any old `repo watch` processes and remove their schedules when migrating.
+
+If the repository is busy (4295), let active Git and LFS transfers finish and wait a few seconds before retrying. If you hit the Git request limit (4290), wait a minute. With `--json`, check `retry_after_seconds` and `hint` before trying again. When Git reports only HTTP 429, Chauffeur suggests waiting a minute because it cannot tell which condition occurred.
 
 ## Deploy key
 
