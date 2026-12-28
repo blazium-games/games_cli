@@ -88,6 +88,27 @@ chauffeur logout --game game_123
 
 Use a separate operating system account on a shared lab computer. On Windows the login is protected with your user’s DPAPI key. On macOS and Linux the local file is readable only by its owner. Never put a key in your project, chat or version control.
 
+## Private game source
+
+Owners can open **Edit game > Source** on Blazium Games to create a private repository. Install Git, Git LFS and OpenSSH. Make sure `chauffeur` is on your PATH so Git can find its credential helper.
+
+```sh
+chauffeur auth login --game my-game
+chauffeur repo request --game my-game
+chauffeur repo clone --game my-game my-project
+cd my-project
+git lfs track "*.glb"
+git add .gitattributes
+git commit -m "Track 3D models with Git LFS"
+git push blazium HEAD:main
+```
+
+Compare the fingerprint in your terminal with the one on the Source page before approving a device. Use `--device` if the terminal cannot open a browser. Access lasts up to 24 hours and depends on the approving session. Use the same game name or UID for every command. `chauffeur auth logout --game my-game` revokes Git access on this device. You can also revoke it on the site.
+
+To attach a local project, run `chauffeur repo connect --game my-game` in its Git folder. This keeps origin, adds the blazium remote, enables LFS, and sets the local signing key and SSH commit signing. New commits must be signed by the approved key. For an existing unsigned history, keep the original clone intact and copy the files you want to publish into a new clone. Review what you stage and exclude secrets, caches and exports. Push main before other branches.
+
+Use `chauffeur repo status`, `fetch`, `pull` or `push` with `--game my-game`. Pull fast-forwards from main. Push defaults to main and accepts `--branch`. Git access is separate from `chauffeur login` for personal test uploads and from build deployment credentials.
+
 ## Deploy key
 
 Export the game's deploy key, then:
