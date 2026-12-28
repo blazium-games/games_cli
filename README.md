@@ -111,6 +111,17 @@ Use `chauffeur repo status`, `fetch`, `pull` or `push` with `--game my-game`. Pu
 
 If the repository is busy (4295), let active Git and LFS transfers finish and wait a few seconds before retrying. If you hit the Git request limit (4290), wait a minute. With `--json`, check `retry_after_seconds` and `hint` before trying again. When Git reports only HTTP 429, Chauffeur suggests waiting a minute because it cannot tell which condition occurred.
 
+### Build on push
+
+Run the latest signed `main` commit in isolated, offline Linux containers on a computer you control. Use the **Build on push** section of the game's Source page to prepare `runner.yml`. Keep it outside the checkout. Commit `ci/build.sh` in the game. The script gets OS, architecture, commit and output directory as its four arguments.
+
+```sh
+chauffeur repo watch --game GAME_UID --pipeline runner.yml --once
+chauffeur repo watch --game GAME_UID --pipeline runner.yml --deploy
+```
+
+The first command builds without uploading. The second watches once a minute and stages successful targets on `dev` using the game's deploy key. It checks the latest tip, so several pushes can be combined. Public release remains a separate decision. Use `--once --json` for a scheduled job. See the [runner guide](https://docs.blazium.games/docs/cli/reference/game-repositories#build-on-push) for setup, image requirements, examples and limits.
+
 ## Deploy key
 
 Export the game's deploy key, then:
