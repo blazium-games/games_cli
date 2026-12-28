@@ -96,6 +96,16 @@ func TestGitExactRemoteHead(t *testing.T) {
 	if got, err := parseRemoteHead("", ref); err != nil || got != "" {
 		t.Fatal("expected unborn branch")
 	}
+	alias := strings.Repeat("d", 40) + "\trefs/heads/archive/" + ref + "\n"
+	target := hash + "\t" + ref + "\n"
+	for _, lines := range []string{alias + target, target + alias} {
+		if got, err := parseRemoteHead(lines, ref); err != nil || got != hash {
+			t.Fatal("suffix match hid the exact branch")
+		}
+	}
+	if got, err := parseRemoteHead(alias, ref); err != nil || got != "" {
+		t.Fatal("selected a suffix instead of a missing branch")
+	}
 	for _, s := range []string{"bad", hash + "\t" + ref + "x", hash + "\t" + ref + "\n" + hash + "\t" + ref, "zz" + hash[2:] + "\t" + ref} {
 		if _, err := parseRemoteHead(s, ref); err == nil {
 			t.Fatal("accepted unrelated commit")

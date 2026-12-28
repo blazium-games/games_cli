@@ -63,14 +63,20 @@ func gitAutomationCommand(cmd *cobra.Command, args []string, game, token string)
 }
 
 func parseRemoteHead(out string, ref string) (string, error) {
-	if out == "" {
-		return "", nil
+	// Git also matches patterns after a slash, so a branch named
+	// archive/refs/heads/main can appear beside refs/heads/main.
+	var commit string
+	for line := range strings.Lines(out) {
+		hash, name, ok := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r"), "\t")
+		if ok && strings.HasSuffix(name, "/"+ref) {
+			continue
+		}
+		if _, err := hex.DecodeString(hash); !ok || name != ref || commit != "" || len(hash) != 40 || err != nil {
+			return "", errors.New("unexpected Git reference response")
+		}
+		commit = hash
 	}
-	hash, name, ok := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(out, "\n"), "\r"), "\t")
-	if _, err := hex.DecodeString(hash); !ok || name != ref || len(hash) != 40 || err != nil {
-		return "", errors.New("unexpected Git reference response")
-	}
-	return hash, nil
+	return commit, nil
 }
 
 // Query an exact branch without a clone, an LFS download or a local polling service.
