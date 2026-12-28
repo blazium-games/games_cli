@@ -7,7 +7,14 @@ const os = require("os");
 const path = require("path");
 const test = require("node:test");
 
-const { archiveURL, assertChecksum, cacheFile, launchResult, loadPins, pinFor } = require("./bin/chauffeur.js");
+const { archiveURL, assertChecksum, cacheFile, launchResult, loadPins, pinFor, windowsArchiveEnv } = require("./bin/chauffeur.js");
+
+test("Windows archive extraction resets only the child PowerShell module search path", () => {
+  const parent = { Path: "system", PSModulePath: "newer modules", PSMODULEPATH: "other modules", TEMP: "work" };
+  assert.deepEqual(windowsArchiveEnv(parent), { Path: "system", TEMP: "work" });
+  assert.equal(parent.PSModulePath, "newer modules");
+  assert.equal(parent.PSMODULEPATH, "other modules");
+});
 
 test("CDN fallback is pinned to the wrapper version and verified", () => {
   const url = archiveURL("linux-amd64", "1.2.3");

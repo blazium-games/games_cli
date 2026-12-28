@@ -148,6 +148,12 @@ function fetchBuffer(url, redirectsLeft) {
   });
 }
 
+// Windows PowerShell needs its own Expand-Archive. A launcher running under
+// PowerShell 7 can otherwise pass it a module built for a different .NET runtime.
+function windowsArchiveEnv(env) {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
+}
+
 function unpack(zipPath, dest, exe) {
   fs.mkdirSync(dest, { recursive: true });
   if (process.platform === "win32") {
@@ -158,7 +164,7 @@ function unpack(zipPath, dest, exe) {
       "-NonInteractive",
       "-Command",
       `Expand-Archive -Force -LiteralPath '${named.replace(/'/g, "''")}' -DestinationPath '${dest.replace(/'/g, "''")}'`,
-    ]);
+    ], { env: windowsArchiveEnv(process.env) });
   } else {
     execFileSync("unzip", ["-o", zipPath, "-d", dest]);
   }
@@ -267,6 +273,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  windowsArchiveEnv,
   platformTarget,
   cacheFile,
   archiveURL,
