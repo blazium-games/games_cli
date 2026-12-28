@@ -96,7 +96,9 @@ func sourceLogin(cmd *cobra.Command, dir, game string) error {
 	fmt.Fprintf(cmd.ErrOrStderr(), "Open %s and enter %s. Confirm this key only on your own device.\nSHA256:%s\n", page, start.Code, base64.RawStdEncoding.EncodeToString(fp[:]))
 	noBrowser, _ := cmd.Flags().GetBool("device")
 	if !noBrowser {
-		_ = loginOpenBrowser(page)
+		if err := loginOpenBrowser(page); err != nil {
+			fmt.Fprintln(cmd.ErrOrStderr(), "Open the link above in your browser to continue.")
+		}
 	}
 	ctx, cancel := context.WithTimeout(cmd.Context(), 10*time.Minute)
 	defer cancel()
@@ -251,7 +253,7 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 		if _, err := os.Stat(dir); !os.IsNotExist(err) {
 			return fmt.Errorf("choose a new directory for your clone")
 		}
-		if err := runGit(cmd, "", "-c", prefix+"useHttpPath=true", "-c", prefix+"helper=", "-c", prefix+"helper="+helper, "-c", "filter.lfs.process=git-lfs filter-process", "-c", "filter.lfs.required=true", "clone", "--origin", "blazium", "--", url, dir); err != nil {
+		if err := runGit(cmd, "", "-c", prefix+"useHttpPath=true", "-c", prefix+"helper=", "-c", prefix+"helper="+helper, "-c", "http.followRedirects=false", "-c", "filter.lfs.process=git-lfs filter-process", "-c", "filter.lfs.required=true", "clone", "--origin", "blazium", "--", url, dir); err != nil {
 			return err
 		}
 	}
@@ -267,7 +269,7 @@ func manageGit(cmd *cobra.Command, args []string, game, key, url string) error {
 			return fmt.Errorf("run git init or open your existing project first")
 		}
 		if err := runGit(cmd, dir, "lfs", "install", "--local"); err != nil {
-			return fmt.Errorf("Git LFS needs a pre-push hook. Check existing hooks before continuing")
+			return fmt.Errorf("check your existing pre-push hook before enabling Git LFS")
 		}
 		for _, pair := range [][2]string{{prefix + "useHttpPath", "true"}, {prefix + "helper", ""}, {"gpg.format", "ssh"}, {"user.signingkey", filepath.ToSlash(key)}, {"commit.gpgsign", "true"}, {"http.https://" + gitHost + ".followRedirects", "false"}} {
 			if err := runGit(cmd, dir, "config", "--local", "--replace-all", pair[0], pair[1]); err != nil {
