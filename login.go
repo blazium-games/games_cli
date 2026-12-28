@@ -246,6 +246,12 @@ func validateLoginName(v string) error {
 }
 
 func checkLoginBrowserURL(u string) error {
+	if strings.HasPrefix(u, "https://blazium.games/edit/") && strings.HasSuffix(u, "/source") {
+		game := strings.TrimSuffix(strings.TrimPrefix(u, "https://blazium.games/edit/"), "/source")
+		if loginGameRe.MatchString(game) {
+			return nil
+		}
+	}
 	if u != loginApproveURL {
 		return fmt.Errorf("refusing to open an unexpected URL")
 	}

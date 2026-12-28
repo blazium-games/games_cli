@@ -13,6 +13,16 @@ import (
 // test can fail when a new command has none. The key is the command path
 // without "chauffeur".
 var commandExamples = map[string][]string{
+	"auth login":      {"chauffeur auth login --game starfall"},
+	"auth status":     {"chauffeur auth status --game starfall"},
+	"auth logout":     {"chauffeur auth logout --game starfall"},
+	"repo request":    {"chauffeur repo request --game starfall"},
+	"repo status":     {"chauffeur repo status --game starfall"},
+	"repo connect":    {"chauffeur repo connect --game starfall"},
+	"repo clone":      {"chauffeur repo clone --game starfall"},
+	"repo push":       {"chauffeur repo push --game starfall"},
+	"repo fetch":      {"chauffeur repo fetch --game starfall"},
+	"repo pull":       {"chauffeur repo pull --game starfall"},
 	"bugs log":        {"chauffeur bugs log bug_11111111-1111-4111-8111-111111111111 --out game.log"},
 	"bugs pull":       {"chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs", "chauffeur bugs pull bug_11111111-1111-4111-8111-111111111111 --dir ./bugs --with-crash"},
 	"bugs screenshot": {"chauffeur bugs screenshot bug_11111111-1111-4111-8111-111111111111 --out shot.png"},
