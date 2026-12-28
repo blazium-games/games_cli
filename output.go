@@ -137,7 +137,10 @@ func emitError(err error) {
 	if errors.As(err, &ae) {
 		out["code"] = ae.Code
 		out["status"] = ae.Status
-		if h := codeHint(ae.Status, ae.Code); h != "" {
+		if ae.RetryAfterSeconds > 0 {
+			out["retry_after_seconds"] = ae.RetryAfterSeconds
+		}
+		if h := ae.hint(); h != "" {
 			out["hint"] = h
 		}
 	}

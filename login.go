@@ -425,7 +425,7 @@ func loginServerText(msg, scrub string) string {
 	return termSafe(msg)
 }
 
-// loginPost sends one unauthenticated JSON POST to an upload-login endpoint on
+// loginPost sends one unauthenticated JSON POST to a login or Git endpoint on
 // the default API and returns the status and the envelope's data. scrub (the
 // device code) is removed from every error.
 func loginPost(ctx context.Context, client *http.Client, path string, body any, scrub string) (int, json.RawMessage, error) {
@@ -463,7 +463,15 @@ func loginPost(ctx context.Context, client *http.Client, path string, body any, 
 		return status, nil, &apiError{Status: status, Message: "response is larger than 64 KB"}
 	}
 	var env loginEnvelope
-	if err := json.Unmarshal(buf, &env); err != nil {
+	decodeErr := json.Unmarshal(buf, &env)
+	if status == http.StatusTooManyRequests && strings.HasPrefix(path, "/public/source/") {
+		code := 0
+		if decodeErr == nil && env.Error != nil {
+			code = env.Error.Code
+		}
+		return status, nil, gitRetryError(code, resp.Header.Get("Retry-After"))
+	}
+	if decodeErr != nil {
 		msg := http.StatusText(status)
 		if status < 400 {
 			msg = "the server answered with something other than JSON"

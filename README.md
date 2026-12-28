@@ -109,6 +109,8 @@ To attach a local project, run `chauffeur repo connect --game my-game` in its Gi
 
 Use `chauffeur repo status`, `fetch`, `pull` or `push` with `--game my-game`. Pull fast-forwards from main. Push defaults to main and accepts `--branch`. Git access is separate from `chauffeur login` for personal test uploads and from build deployment credentials.
 
+If the repository is busy (4295), let active Git and LFS transfers finish and wait a few seconds before retrying. If you hit the Git request limit (4290), wait a minute. With `--json`, check `retry_after_seconds` and `hint` before trying again. When Git reports only HTTP 429, Chauffeur suggests waiting a minute because it cannot tell which condition occurred.
+
 ## Deploy key
 
 Export the game's deploy key, then:
