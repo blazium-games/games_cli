@@ -43,13 +43,14 @@ type gitProfile struct {
 }
 type gitResult struct {
 	gitProfile
-	Code     string `json:"user_code"`
-	Device   string `json:"device_code"`
-	State    string `json:"state"`
-	Ready    bool   `json:"ready"`
-	URL      string `json:"url"`
-	Password string `json:"password"`
-	Expiry   int64  `json:"expiry"`
+	Code       string `json:"user_code"`
+	Device     string `json:"device_code"`
+	State      string `json:"state"`
+	Ready      bool   `json:"ready"`
+	Generation string `json:"generation"`
+	URL        string `json:"url"`
+	Password   string `json:"password"`
+	Expiry     int64  `json:"expiry"`
 }
 
 func gitName(game string) string {
@@ -243,6 +244,9 @@ func sourceCommand(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("run chauffeur auth login --game %s", game)
 	}
+	if op == "watch" {
+		return watchCommand(cmd, game, dir, p)
+	}
 	if op == "git-credential" {
 		return gitHelper(cmd.Context(), p, args[0], cmd.InOrStdin(), cmd.OutOrStdout())
 	}
@@ -382,6 +386,7 @@ func init() {
 		{rc, "clone [directory]", "Clone the repository and configure signing and Git LFS"},
 		{rc, "fetch", "Fetch changes from blazium"},
 		{rc, "pull", "Fast-forward from blazium/main"},
+		{rc, "watch", "Build new pushes to main on this runner and optionally stage them on dev"},
 		{rc, "push", "Push signed commits without force"},
 	} {
 		c := &cobra.Command{Use: spec.use, Short: spec.help, RunE: sourceCommand, Args: cobra.NoArgs}
@@ -391,6 +396,11 @@ func init() {
 			c.Flags().String("name", "Chauffeur", "Device label shown during approval")
 		case "clone":
 			c.Args = cobra.MaximumNArgs(1)
+		case "watch":
+			c.Flags().String("pipeline", "", "Trusted runner YAML file with the game UID, pinned images and targets")
+			c.Flags().Bool("deploy", false, "Upload the completed matrix to dev with the game's deploy key")
+			c.Flags().Bool("once", false, "Check main once and exit, for a scheduled job or JSON output")
+			c.Example = "  chauffeur repo watch --game my-game --pipeline runner.yml --once\n  chauffeur repo watch --game my-game --pipeline runner.yml --deploy"
 		case "push":
 			c.Flags().String("branch", "main", "Destination branch")
 		}
