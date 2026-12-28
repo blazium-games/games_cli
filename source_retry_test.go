@@ -126,7 +126,7 @@ func TestGitTransferBusy(t *testing.T) {
 		t.Skip("requires Git")
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "A transfer is in progress. Retry shortly.", 429)
+		http.Error(w, "A transfer is in progress. Retry shortly.", http.StatusTooManyRequests)
 	}))
 	defer srv.Close()
 	t.Setenv("GIT_CONFIG_GLOBAL", t.TempDir()+"/empty")
