@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -110,6 +111,7 @@ func extractSapiPack(zipPath, dir string, force bool) ([]string, error) {
 	}
 	var plan []planned
 	var total uint64
+	seen := map[string]bool{}
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() {
 			continue
@@ -120,10 +122,21 @@ func extractSapiPack(zipPath, dir string, force bool) ([]string, error) {
 			(!strings.HasSuffix(low, ".luau") && !strings.HasSuffix(low, ".lua")) {
 			return nil, fmt.Errorf("the pack has a file that is not allowed: %q", f.Name)
 		}
-		total += f.UncompressedSize64
-		if total > sapiPullMaxBytes {
+		if err := localPackName(rel); err != nil {
+			return nil, err
+		}
+		key := rel
+		if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+			key = low
+		}
+		if seen[key] {
+			return nil, fmt.Errorf("the pack has two files with the same name: %q", f.Name)
+		}
+		seen[key] = true
+		if f.UncompressedSize64 > sapiPullMaxBytes-total {
 			return nil, fmt.Errorf("the pack is larger than %d MiB unpacked", sapiPullMaxBytes>>20)
 		}
+		total += f.UncompressedSize64
 		name := filepath.FromSlash(rel)
 		if !strings.HasPrefix(filepath.Join(abs, name), abs+string(os.PathSeparator)) {
 			return nil, fmt.Errorf("the pack has a file outside the directory: %q", f.Name)
@@ -145,7 +158,7 @@ func extractSapiPack(zipPath, dir string, force bool) ([]string, error) {
 		data, err := io.ReadAll(io.LimitReader(rc, int64(p.file.UncompressedSize64)+1))
 		rc.Close()
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("the pack is damaged at %q: %w", p.rel, err)
 		}
 		body[p.rel] = data
 		cur, rerr := out.ReadFile(p.rel)
@@ -168,4 +181,17 @@ func extractSapiPack(zipPath, dir string, force bool) ([]string, error) {
 		written = append(written, p.rel)
 	}
 	return written, nil
+}
+
+// localPackName refuses names that Windows would store as something else, such as con.luau or a folder named "a.".
+func localPackName(rel string) error {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if part != "" && part != "." && !safeFileName(part) {
+			return fmt.Errorf("the pack has a name that cannot be used on Windows: %q", rel)
+		}
+	}
+	return nil
 }
