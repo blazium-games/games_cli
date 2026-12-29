@@ -103,7 +103,7 @@ git commit -m "Track 3D models with Git LFS"
 git push blazium HEAD:main
 ```
 
-Compare the fingerprint in your terminal with the one on the Source page before approving a device. Use `--device` if the terminal cannot open a browser. Access lasts up to 24 hours and depends on the approving session. Use the same game name or UID for every command. `chauffeur auth logout --game my-game` revokes Git access on this device. You can also revoke it on the site.
+Compare the fingerprint in your terminal with the one on the Source page before approving a device. Use `--device` if the terminal cannot open a browser. On the Source page, choose 24 hours for your own computer or 90 days for a build computer. Access for 24 hours also ends when you sign out of the browser session that approved it. Use the same game name or UID for every command. `chauffeur auth logout --game my-game` revokes Git access on this device. You can also revoke it on the site.
 
 To attach a local project, run `chauffeur repo connect --game my-game` in its Git folder. This keeps origin, adds the blazium remote, enables LFS, and sets the local signing key and SSH commit signing. With device login, sign new commits with the approved key. For an existing unsigned history, keep the original clone intact and copy the files you want to publish into a new clone. Review what you stage and exclude secrets, caches and exports. Push main before other branches.
 
