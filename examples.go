@@ -13,6 +13,10 @@ import (
 // test can fail when a new command has none. The key is the command path
 // without "chauffeur".
 var commandExamples = map[string][]string{
+	"delivery status": {"chauffeur delivery status google-play --game 6ba7b810-9dad-11d1-80b4-00c04fd430c8 --channel dev"},
+	"delivery push":   {"chauffeur delivery push google-play --game 6ba7b810-9dad-11d1-80b4-00c04fd430c8 --channel dev --app-id games.example.starfall --credential-file /private/play.json"},
+	"delivery remove": {"chauffeur delivery remove google-play --game 6ba7b810-9dad-11d1-80b4-00c04fd430c8 --channel dev --confirm"},
+
 	"auth login":      {"chauffeur auth login --game starfall"},
 	"auth status":     {"chauffeur auth status --game starfall"},
 	"auth logout":     {"chauffeur auth logout --game starfall"},

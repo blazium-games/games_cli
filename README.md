@@ -127,6 +127,37 @@ Schedule the head check in your own CI. Compare `commit` with the last successfu
 
 If the repository is busy (4295), let active Git and LFS transfers finish and wait a few seconds before retrying. If you hit the Git request limit (4290), wait a minute. With `--json`, check `retry_after_seconds` and `hint` before trying again. When Git reports only HTTP 429, Chauffeur suggests waiting a minute because it cannot tell which condition occurred.
 
+## Distribution account
+
+Use Chauffeur with the game owner's active developer login in `BLAZIUM_BEARER_TOKEN` on a trusted workstation. A saved upload login, project deploy key or MCP token cannot manage distribution credentials. Use the default Blazium API. First save the destination and channel in **Managed delivery** on the game page.
+
+Run `status` to see the required identifiers and credential format for that destination. Keep the credential file outside source control, builds and shared folders. Use a private directory with a file readable only by its owner (0600 on Unix). On Windows, limit access to your account, SYSTEM and local administrators.
+
+```sh
+chauffeur delivery status google-play --game GAME_UID --channel dev
+chauffeur delivery push google-play --game GAME_UID --channel dev --app-id com.example.game --credential-file /private/play.json
+chauffeur delivery status google-play --game GAME_UID --channel dev
+chauffeur delivery push google-play --game GAME_UID --channel dev --app-id com.example.game --credential-file /private/replacement.json --replace
+chauffeur delivery remove google-play --game GAME_UID --channel dev --confirm
+```
+
+| Destination | --app-id | --account-id | --key-id | --credential-file |
+| --- | --- | --- | --- | --- |
+| google-play, google-play-pc, google-tv | Package name | | | Google Play service account JSON |
+| app-store, mac-app-store, apple-tv, visionos | Numeric Apple ID | Issuer ID | Key ID | App Store Connect team API key (.p8) |
+| microsoft-store, xbox | Product ID | Tenant ID | Client ID | Client secret |
+| galaxy-store | Content ID | Service account ID | | Galaxy Store RSA API key (.pem) |
+| appgallery | Numeric app ID | | | AppGallery service account JSON |
+| amazon, oppo | App ID | Client ID | | Client secret |
+| aptoide | Package name | | | Catappult API key |
+| meta | App ID | | | App secret |
+| sidequest | Package name | | | SideQuest webhook |
+| altstore, sidestore, feather | Bundle ID | | | Application details only |
+
+Use a dedicated account with the minimum permissions for this game. Never enter your personal password or a two-factor code. Use a single-line private text file for an API token, client secret or webhook. Upload only the store API credential requested here. Keep app-signing keys separate. Never use a keystore, a .p12 file or a signing certificate.
+
+Blazium encrypts the application details and credential together. Replacing or removing them affects the entire saved record, including an existing store credential saved from the website. Changing the channel or deleting the preview also clears the record. Saving does not enable signing, contact a store or submit a build.
+
 ## Deploy key
 
 Export the game's deploy key, then:
