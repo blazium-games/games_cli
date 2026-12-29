@@ -46,9 +46,9 @@ type distributionChange struct {
 const distributionHelp = "Use a dedicated account with the minimum permissions for this game. Never enter your personal password or a two-factor code. We encrypt your details and credentials together. You can replace or remove them, but we won’t show them again."
 const storeFileHelp = "Upload only the store API credential requested here. Keep app-signing keys separate."
 
-var invalidDistribution = errors.New("Check the application details and credential format.")
-var missingOwner = errors.New("BLAZIUM_BEARER_TOKEN · Game owner · Developer login")
-var staleDistribution = errors.New("Check the application details and credential format. Run chauffeur delivery status before trying again.")
+var errInvalidDistribution = usageErrorf("Check the application details and credential format.")
+var errMissingOwner = errors.New("BLAZIUM_BEARER_TOKEN · Game owner · Developer login")
+var errStaleDistribution = usageErrorf("Check the application details and credential format. Run chauffeur delivery status before trying again.")
 
 // This client intentionally has no deploy-key fallback, custom origins,
 // redirects, retries or verbose response logging.
@@ -64,7 +64,7 @@ func (c distributionClient) request(ctx context.Context, body *distributionChang
 		method = http.MethodPost
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return invalidDistribution
+			return errInvalidDistribution
 		}
 		defer clear(raw)
 		reader = bytes.NewReader(raw)
@@ -73,7 +73,7 @@ func (c distributionClient) request(ctx context.Context, body *distributionChang
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, defaultAPIURL+gameSettingsPath(c.game, "deliveries"), reader)
 	if err != nil {
-		return invalidDistribution
+		return errInvalidDistribution
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
@@ -84,15 +84,17 @@ func (c distributionClient) request(ctx context.Context, body *distributionChang
 	client := http.Client{Transport: c.transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return staleDistribution
+		return &networkError{err: errors.New("run chauffeur delivery status before trying again")}
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case 401, 403, 404:
-		return missingOwner
+		return errMissingOwner
+	case 400, 409:
+		return &apiError{Status: res.StatusCode, Message: errStaleDistribution.Error()}
 	case 200:
 	default:
-		return staleDistribution
+		return &apiError{Status: res.StatusCode}
 	}
 	const limit = 256 << 10
 	buf, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
@@ -102,7 +104,7 @@ func (c distributionClient) request(ctx context.Context, body *distributionChang
 		Data    json.RawMessage
 	}
 	if err != nil || len(buf) > limit || json.Unmarshal(buf, &env) != nil || !env.Success || json.Unmarshal(env.Data, data) != nil {
-		return staleDistribution
+		return errStaleDistribution
 	}
 	return nil
 }
@@ -118,19 +120,19 @@ func (c distributionClient) current(ctx context.Context, dest, channel string) (
 		return result, err
 	}
 	if view.Game != c.game || !view.Managed {
-		return result, staleDistribution
+		return result, errStaleDistribution
 	}
 	for _, s := range view.Settings {
 		if s.Destination != dest {
 			continue
 		}
 		if result.Revision != 0 || s.Channel != channel || s.Revision == 0 || s.Signing == nil || s.Signing.Distribution == nil || s.Signing.Distribution.App == "" {
-			return distributionSetting{}, staleDistribution
+			return distributionSetting{}, errStaleDistribution
 		}
 		result = s
 	}
 	if result.Revision == 0 {
-		return result, errors.New("Save a preview for this destination and channel in Managed delivery first.")
+		return result, usageErrorf("Save a preview for this destination and channel in Managed delivery first.")
 	}
 	return result, nil
 }
@@ -160,7 +162,7 @@ func runDistribution(cmd *cobra.Command, dest string, transport http.RoundTrippe
 	token := strings.TrimSpace(os.Getenv("BLAZIUM_BEARER_TOKEN"))
 	channel, _ := cmd.Flags().GetString("channel")
 	if loginCustomServices(cmd) || !loginGameRe.MatchString(game) || !loginGameRe.MatchString(dest) || !loginTokenRe.MatchString(token) {
-		return missingOwner
+		return errMissingOwner
 	}
 	switch channel {
 	case "dev", "alpha", "beta", "stable":
@@ -204,7 +206,7 @@ func runDistribution(cmd *cobra.Command, dest string, transport http.RoundTrippe
 			if s.Signing.Credential {
 				return usageErrorf("Replace distribution settings · --replace")
 			}
-			return staleDistribution
+			return errStaleDistribution
 		}
 		change.Action = "distribution"
 		if replace {
@@ -217,12 +219,12 @@ func runDistribution(cmd *cobra.Command, dest string, transport http.RoundTrippe
 		d.Key, _ = cmd.Flags().GetString("key-id")
 		path, _ := cmd.Flags().GetString("credential-file")
 		if d.App == "" || (d.Account == "") != (fields.Account == "") || (d.Key == "") != (fields.Key == "") || (path == "") != (fields.File == "") {
-			return invalidDistribution
+			return errInvalidDistribution
 		}
 		if path != "" {
 			d.File, err = readDistributionFile(path, fields.File)
 			if err != nil {
-				return invalidDistribution
+				return errInvalidDistribution
 			}
 			defer clear(d.File)
 		}
@@ -234,14 +236,14 @@ func runDistribution(cmd *cobra.Command, dest string, transport http.RoundTrippe
 		}
 		change.Action = "forget"
 	default:
-		return invalidDistribution
+		return errInvalidDistribution
 	}
 	var receipt struct{ Saved bool }
 	if err = c.request(ctx, &change, &receipt); err != nil {
 		return err
 	}
 	if !receipt.Saved {
-		return staleDistribution
+		return errStaleDistribution
 	}
 	if jsonOutput {
 		return json.NewEncoder(out).Encode(map[string]bool{"saved": change.Action != "forget", "submitted": false})
@@ -259,31 +261,31 @@ func readDistributionFile(path, kind string) ([]byte, error) {
 	switch kind {
 	case "Google Play service account JSON", "AppGallery service account JSON":
 		if ext != ".json" {
-			return nil, invalidDistribution
+			return nil, errInvalidDistribution
 		}
 	case "App Store Connect .p8":
 		if ext != ".p8" {
-			return nil, invalidDistribution
+			return nil, errInvalidDistribution
 		}
 	case "Galaxy Store RSA API key":
 		if ext != ".pem" {
-			return nil, invalidDistribution
+			return nil, errInvalidDistribution
 		}
 	case "Client secret", "App secret", "Catappult API key", "SideQuest webhook":
 		if ext == ".p8" || ext == ".pem" || ext == ".p12" || ext == ".jks" || ext == ".json" || ext == ".pfx" {
-			return nil, invalidDistribution
+			return nil, errInvalidDistribution
 		}
 	default:
-		return nil, invalidDistribution
+		return nil, errInvalidDistribution
 	}
 	data, err := readStoreFile(path)
 	if err != nil {
-		return nil, invalidDistribution
+		return nil, errInvalidDistribution
 	}
 	if len(bytes.TrimSpace(data)) == 0 || bytes.IndexByte(data, 0) >= 0 || bytes.Contains(data, []byte("BEGIN CERTIFICATE")) ||
 		(ext != ".json" && ext != ".p8" && ext != ".pem" && (bytes.Contains(data, []byte("PRIVATE KEY")) || bytes.ContainsAny(bytes.TrimSpace(data), " \t\r\n"))) {
 		clear(data)
-		return nil, invalidDistribution
+		return nil, errInvalidDistribution
 	}
 	// Reject mistaken files locally, before sending anything to the API.
 	switch ext {
@@ -293,13 +295,13 @@ func readDistributionFile(path, kind string) ([]byte, error) {
 			(kind == "Google Play service account JSON" && (fields["type"] != "service_account" || fields["client_email"] == "" || fields["private_key_id"] == "")) ||
 			(kind == "AppGallery service account JSON" && (fields["sub_account"] == "" || fields["key_id"] == "")) {
 			clear(data)
-			return nil, invalidDistribution
+			return nil, errInvalidDistribution
 		}
 	case ".pem", ".p8":
 		block, rest := pem.Decode(bytes.TrimSpace(data))
 		if block == nil || len(bytes.TrimSpace(rest)) != 0 || (block.Type != "PRIVATE KEY" && !(ext == ".pem" && block.Type == "RSA PRIVATE KEY")) {
 			clear(data)
-			return nil, invalidDistribution
+			return nil, errInvalidDistribution
 		}
 		clear(block.Bytes)
 	}

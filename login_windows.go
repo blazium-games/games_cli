@@ -116,7 +116,7 @@ func readLoginFileChecked(path string, verify func(*os.File) bool) ([]byte, erro
 		return nil, fmt.Errorf("refusing to read %s: it changed while it was opened", path)
 	}
 	if verify != nil && !verify(f) {
-		return nil, invalidDistribution
+		return nil, errInvalidDistribution
 	}
 	b, err := io.ReadAll(io.LimitReader(f, loginMaxFile+1))
 	if err != nil {
