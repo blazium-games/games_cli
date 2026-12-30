@@ -86,6 +86,10 @@ func loginPrivateFile(f *os.File) error {
 // loginReadPrivateFile refuses a reparse point or non-regular file, and checks
 // that the opened file is the one that was checked.
 func loginReadPrivateFile(path string) ([]byte, error) {
+	return readLoginFileChecked(path, nil)
+}
+
+func readLoginFileChecked(path string, verify func(*os.File) bool) ([]byte, error) {
 	st, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -110,6 +114,9 @@ func loginReadPrivateFile(path string) ([]byte, error) {
 	}
 	if !os.SameFile(st, got) {
 		return nil, fmt.Errorf("refusing to read %s: it changed while it was opened", path)
+	}
+	if verify != nil && !verify(f) {
+		return nil, errInvalidDistribution
 	}
 	b, err := io.ReadAll(io.LimitReader(f, loginMaxFile+1))
 	if err != nil {

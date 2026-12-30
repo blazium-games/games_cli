@@ -560,7 +560,7 @@ func init() {
 	blogCmd.AddCommand(blogShowCmd)
 	rootCmd.AddCommand(buildCmd, addfilesCmd, symbolsCmd, mediaCmd, infoCmd, buildsCmd,
 		genbuildCmd, addchangelogCmd, setfilesCmd, gendocsCmd, lobbyCmd, sapiCmd, progressCmd, itemsCmd, mintKeyCmd, blogCmd, hostsCmd, saasCmd,
-		loginCmd, logoutCmd)
+		loginCmd, logoutCmd, newDeliveryCommand())
 }
 
 // initConfig reads in environment variables and config file if set
